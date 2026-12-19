@@ -50,6 +50,37 @@ void main() {
       );
     }
     printOnFailure('average spent: ${spent / 200}');
-    expect(spent / 200, inInclusiveRange(15, 30));
+    expect(spent / 200, inInclusiveRange(10, 30));
+  });
+
+  test('never bidding against the bot leaves the weaker squad', () {
+    var gap = 0.0;
+    const drafts = 200;
+    for (var seed = 0; seed < drafts; seed++) {
+      final bot = BotPlayer(Side.away, random: Random(seed));
+      var now = 0;
+      var state = engine.start(
+        generatePool(players, seed),
+        Side.values[seed % 2],
+        now,
+      );
+      while (state.phase != AuctionPhase.finished) {
+        final amount =
+            engine.check(state, Side.away, state.bid + 1, now) == null
+            ? bot.decideBid(state)
+            : null;
+        if (amount != null) {
+          state = engine.bid(state, Side.away, amount, now);
+        } else {
+          now = state.deadline;
+          state = engine.tick(state, now);
+        }
+      }
+      double average(Side side) =>
+          state.squad(side).fold(0, (sum, card) => sum + card.overall) / 6;
+      gap += average(Side.away) - average(Side.home);
+    }
+    printOnFailure('average lead of the bot: ${gap / drafts}');
+    expect(gap / drafts, greaterThan(2));
   });
 }

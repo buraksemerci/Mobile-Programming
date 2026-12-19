@@ -3,7 +3,6 @@ import 'dart:math';
 import '../draft/auction_engine.dart';
 import '../draft/auction_state.dart';
 import '../models/keeper_boost.dart';
-import '../models/player_card.dart';
 import '../models/side.dart';
 import '../models/tactic.dart';
 import '../models/team_plan.dart';
@@ -17,47 +16,48 @@ class BotPlayer {
   final Side side;
   final Random _random;
 
-  int _limitIndex = -1;
-  int _limit = 0;
+  /// What a card is usually worth; only better ones are paid for.
+  static const _usualOverall = 77;
+
+  int _cardIndex = -1;
+
+  /// How much the bot fancies the open card, so it is not always right.
+  double _mood = 1;
+
+  /// Whether it bids on its own card at once instead of hoping for a free one.
+  bool _opens = false;
 
   /// The next bid, or null to let the card go.
   int? decideBid(AuctionState state) {
     if (state.leader == side) return null;
-    if (_limitIndex != state.cardIndex) {
-      _limitIndex = state.cardIndex;
-      _limit = _valueOf(state);
+    if (_cardIndex != state.cardIndex) {
+      _cardIndex = state.cardIndex;
+      _mood = 0.7 + _random.nextDouble() * 0.6;
+      _opens = _random.nextInt(5) < 3;
     }
     // With no bids yet the opener gets the card free, so it can wait.
     final isFreeForBot = state.leader == null && state.opener == side;
-    if (isFreeForBot && state.coins[side.other] == 0) return null;
+    if (isFreeForBot && (!_opens || state.coins[side.other] == 0)) return null;
 
+    final limit = _valueOf(state);
     final next = state.bid + 1;
-    if (next > _limit) return null;
-    final jump = _limit - next >= 4 && _random.nextInt(3) == 0 ? 2 : 0;
+    if (next > limit) return null;
+    final jump = limit - next >= 4 && _random.nextInt(3) == 0 ? 2 : 0;
     return next + jump;
   }
 
-  /// The most the bot pays for the open card.
+  /// The most the bot pays for the open card: more for a better one, with the
+  /// coins spread over the good cards that may still come.
   int _valueOf(AuctionState state) {
-    final card = state.card;
-    final squad = state.squad(side);
+    final gain = state.card.overall - _usualOverall;
+    if (gain <= 0) return 0;
     final coins = state.coins[side]!;
-    final placesLeft = AuctionEngine.squadSize - squad.length;
-
-    final base = switch (card.tier) {
-      CardTier.gold => 9 + (card.overall - 85) * 0.6,
-      CardTier.silver => 4 + (card.overall - 75) * 0.4,
-      CardTier.bronze => 1 + (card.overall - 65) * 0.15,
-    };
-    final sameLine = squad
-        .where((c) => c.position.line == card.position.line)
-        .length;
-    final need = sameLine >= 3 ? 0.6 : 1.0;
-
-    // Spend more freely when there is plenty left per open place.
-    final wealth = (coins / placesLeft / 5).clamp(0.5, 1.8);
-    final mood = 0.8 + _random.nextDouble() * 0.4;
-    return (base * need * wealth * mood).round().clamp(0, coins);
+    final placesLeft = AuctionEngine.squadSize - state.squad(side).length;
+    final cardsLeft = state.pool.length - state.cardIndex;
+    // About half of the cards are worth paying for.
+    final wanted = max(1, min(placesLeft, (cardsLeft / 2).ceil()));
+    final value = max(1, (coins / wanted * gain / 6).round());
+    return (value * _mood).round().clamp(0, coins);
   }
 
   TeamPlan makePlan(AuctionState state) {
