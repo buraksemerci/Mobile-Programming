@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/models/keeper.dart';
 import '../../core/models/player_card.dart';
 import '../theme.dart';
 import 'player_card_view.dart';
@@ -25,10 +26,55 @@ class SquadCard extends StatelessWidget {
   final bool infoAtBottom;
 
   @override
+  Widget build(BuildContext context) => _SmallCard(
+    semanticsLabel: '${card.name}, ${card.position.label}, ${card.overall}',
+    overall: card.overall,
+    position: card.position.label,
+    color: card.tier.color,
+    portrait: PlayerPortrait(card, kit: kit, width: 66),
+    infoAtBottom: infoAtBottom,
+  );
+}
+
+/// The goalkeeper as a small card, next to the signed players.
+class KeeperSquadCard extends StatelessWidget {
+  const KeeperSquadCard({super.key, required this.kit});
+
+  final Kit kit;
+
+  @override
+  Widget build(BuildContext context) => _SmallCard(
+    semanticsLabel: '${Keeper.name}, GK, ${Keeper.overall}',
+    overall: Keeper.overall,
+    position: 'GK',
+    color: FbdColors.tierSilver,
+    portrait: KeeperPortrait(kit: kit, width: 66),
+    infoAtBottom: false,
+  );
+}
+
+class _SmallCard extends StatelessWidget {
+  const _SmallCard({
+    required this.semanticsLabel,
+    required this.overall,
+    required this.position,
+    required this.color,
+    required this.portrait,
+    required this.infoAtBottom,
+  });
+
+  final String semanticsLabel;
+  final int overall;
+  final String position;
+  final Color color;
+  final Widget portrait;
+  final bool infoAtBottom;
+
+  @override
   Widget build(BuildContext context) {
     final children = [_info(), Expanded(child: _portrait())];
     return Semantics(
-      label: '${card.name}, ${card.position.label}, ${card.overall}',
+      label: semanticsLabel,
       excludeSemantics: true,
       child: DecoratedBox(
         position: DecorationPosition.foreground,
@@ -36,7 +82,7 @@ class SquadCard extends StatelessWidget {
           border: Border.all(color: FbdColors.ink, width: 2),
         ),
         child: ColoredBox(
-          color: card.tier.color,
+          color: color,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: infoAtBottom ? children.reversed.toList() : children,
@@ -47,14 +93,14 @@ class SquadCard extends StatelessWidget {
   }
 
   Widget _info() => Container(
-    height: _infoHeight,
+    height: SquadCard._infoHeight,
     color: FbdColors.raised,
     padding: const EdgeInsets.only(left: 5),
     child: Row(
       spacing: 2,
       children: [
         Text(
-          '${card.overall}',
+          '$overall',
           style: FbdText.titleM.copyWith(
             fontSize: 19,
             letterSpacing: 0,
@@ -62,7 +108,7 @@ class SquadCard extends StatelessWidget {
           ),
         ),
         Text(
-          card.position.label,
+          position,
           style: FbdText.labelS.copyWith(
             fontSize: 10,
             letterSpacing: -0.3,
@@ -81,7 +127,7 @@ class SquadCard extends StatelessWidget {
       // Moved left, where the next card of the fan does not cover the face.
       child: Padding(
         padding: const EdgeInsets.only(top: 4, right: 20),
-        child: PlayerPortrait(card, kit: kit, width: 66),
+        child: portrait,
       ),
     ),
   );

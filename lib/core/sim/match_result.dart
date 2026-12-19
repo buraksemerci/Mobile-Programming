@@ -81,6 +81,15 @@ class MatchResult {
     ],
   );
 
+  /// Three goals to nil, for a match the other player walked away from.
+  factory MatchResult.walkover(Side winner) => MatchResult(
+    teamScores: const {Side.home: 0, Side.away: 0},
+    events: [
+      for (var i = 0; i < 3; i++)
+        MatchEvent(90, MatchEventType.goal, side: winner),
+    ],
+  );
+
   final Map<Side, double> teamScores;
 
   /// In playing order, from kick-off to full time.

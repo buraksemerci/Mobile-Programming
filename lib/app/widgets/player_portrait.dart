@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../core/models/club.dart';
 import '../../core/models/player_card.dart';
 import '../theme.dart';
 
@@ -12,8 +13,9 @@ class Kit {
   final Color secondary;
 
   static const unsigned = Kit(Color(0xFF6B7680), FbdColors.paper);
-  static const royalWhite = Kit(Color(0xFF2851A3), FbdColors.raised);
-  static const navyRed = Kit(FbdColors.ink, FbdColors.accent);
+
+  Kit.of(Club club)
+    : this(Color(club.crest.kit.primary), Color(club.crest.kit.secondary));
 }
 
 /// Six portraits are drawn; the other players share them, always the same one.
@@ -34,14 +36,36 @@ class PlayerPortrait extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final number = (int.parse(card.id.substring(1)) - 1) % _drawn + 1;
-    return SvgPicture.asset(
-      'assets/portraits/p00$number.svg',
-      width: width,
-      fit: BoxFit.fitWidth,
-      colorMapper: _KitMapper(kit.primary, kit.secondary),
-      excludeFromSemantics: true,
-    );
+    return _Portrait('p00$number', kit: kit, width: width);
   }
+}
+
+class KeeperPortrait extends StatelessWidget {
+  const KeeperPortrait({super.key, required this.kit, required this.width});
+
+  final Kit kit;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) =>
+      _Portrait('keeper', kit: kit, width: width);
+}
+
+class _Portrait extends StatelessWidget {
+  const _Portrait(this.name, {required this.kit, required this.width});
+
+  final String name;
+  final Kit kit;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+    'assets/portraits/$name.svg',
+    width: width,
+    fit: BoxFit.fitWidth,
+    colorMapper: _KitMapper(kit.primary, kit.secondary),
+    excludeFromSemantics: true,
+  );
 }
 
 /// Swaps the two marker colours that the shirt layers use in the SVG files.

@@ -46,3 +46,17 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Keys and local settings never leave this computer
+*.local
+*.local.json
+.env*
+GoogleService-Info.plist
+google-services.json
+firebase_options.dart
+*.p8
+*.p12
+*.mobileprovision
+*.keystore
+*.jks
+key.properties

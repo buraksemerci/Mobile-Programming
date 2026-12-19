@@ -4,10 +4,10 @@ import '../../core/draft/auction_engine.dart';
 import '../../core/draft/auction_state.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
-import '../../services/draft_room.dart';
+import '../../services/match_room.dart';
 import 'draft_timeline.dart';
 
-/// Turns the room state into what the draft screen shows. Owns [room].
+/// Turns the room state into what the draft screen shows.
 class DraftViewModel extends ChangeNotifier {
   DraftViewModel(this.room) : _state = room.state.value {
     room.state.addListener(_onState);
@@ -15,7 +15,7 @@ class DraftViewModel extends ChangeNotifier {
 
   static const _engine = AuctionEngine();
 
-  final DraftRoom room;
+  final MatchRoom room;
 
   AuctionState _state;
   int _lastRaise = 0;
@@ -64,7 +64,7 @@ class DraftViewModel extends ChangeNotifier {
       remainingMs <= 2000;
 
   String get statusText {
-    final club = room.clubs[owner]!;
+    final club = room.clubs[owner]!.code;
     return switch (state.phase) {
       AuctionPhase.sold || AuctionPhase.finished => 'Sold to $club',
       AuctionPhase.opening => owner == me ? 'You open' : '$club opens',
@@ -84,7 +84,6 @@ class DraftViewModel extends ChangeNotifier {
   @override
   void dispose() {
     room.state.removeListener(_onState);
-    room.dispose();
     super.dispose();
   }
 }

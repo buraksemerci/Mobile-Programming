@@ -11,6 +11,7 @@ abstract final class FbdColors {
   static const disabledFill = Color(0xFFD3C6A6);
   static const disabledText = Color(0xFF8E99A1);
   static const tierGold = Color(0xFFD9A421);
+  static const coinLight = Color(0xFFF6D56B);
   static const tierSilver = Color(0xFFA3AEB6);
   static const tierBronze = Color(0xFFB4703F);
 

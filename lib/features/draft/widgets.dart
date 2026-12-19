@@ -1,47 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/theme.dart';
 import '../../app/widgets/fbd_button.dart';
-import '../../app/widgets/player_portrait.dart';
 import 'draft_view_model.dart';
-
-/// How a club looks at the table. Fixed until players create their own club.
-class ClubLook {
-  const ClubLook(this.crest, this.kit);
-
-  final String crest;
-  final Kit kit;
-
-  static const mine = ClubLook('assets/crests/kbs.svg', Kit.navyRed);
-  static const theirs = ClubLook('assets/crests/yld.svg', Kit.royalWhite);
-}
-
-/// A club crest with a light edge, so it stands out from the cards under it.
-class Crest extends StatelessWidget {
-  const Crest(this.asset, {super.key});
-
-  final String asset;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      Transform.scale(
-        scale: 1.14,
-        child: SvgPicture.asset(
-          asset,
-          excludeFromSemantics: true,
-          colorFilter: const ColorFilter.mode(
-            FbdColors.raised,
-            BlendMode.srcIn,
-          ),
-        ),
-      ),
-      SvgPicture.asset(asset, excludeFromSemantics: true),
-    ],
-  );
-}
 
 /// Club code and coins, to the left and right of the crest.
 class ClubInfo extends StatelessWidget {
@@ -72,21 +35,67 @@ class ClubInfo extends StatelessWidget {
   );
 }
 
+/// A gold coin with a raised rim and the star of the game on it.
 class Coin extends StatelessWidget {
-  const Coin({super.key, this.size = 20});
+  const Coin({super.key, this.size = 24, this.turn = 0});
 
   final double size;
 
+  /// How often the coin has spun around, for coins in flight.
+  final double turn;
+
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: FbdColors.tierGold,
-      shape: BoxShape.circle,
-      border: Border.all(color: FbdColors.ink, width: 2),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _CoinPainter(turn));
+}
+
+class _CoinPainter extends CustomPainter {
+  const _CoinPainter(this.turn);
+
+  final double turn;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final radius = size.width / 2;
+    // Edge-on the coin is a thin bar, never nothing.
+    final width = max(cos(turn * 2 * pi).abs(), 0.16);
+    Rect face(double share) => Rect.fromCenter(
+      center: Offset(0, -radius * 0.07),
+      width: 2 * radius * share * width,
+      height: 2 * radius * share,
+    );
+
+    canvas
+      ..save()
+      ..translate(radius, radius)
+      // The thickness of the coin, seen from slightly above.
+      ..drawOval(
+        face(0.93).shift(Offset(0, radius * 0.14)),
+        Paint()..color = FbdColors.ink,
+      )
+      ..drawOval(face(0.93), Paint()..color = FbdColors.ink)
+      ..drawOval(face(0.79), Paint()..color = FbdColors.coinLight)
+      ..drawOval(face(0.64), Paint()..color = FbdColors.tierGold);
+
+    final star = Path();
+    for (var i = 0; i < 10; i++) {
+      final reach = radius * (i.isEven ? 0.54 : 0.23);
+      final angle = -pi / 2 + i * pi / 5;
+      final point = Offset(
+        cos(angle) * reach * width,
+        sin(angle) * reach - radius * 0.07,
+      );
+      i == 0
+          ? star.moveTo(point.dx, point.dy)
+          : star.lineTo(point.dx, point.dy);
+    }
+    canvas
+      ..drawPath(star..close(), Paint()..color = FbdColors.ink)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_CoinPainter oldDelegate) => oldDelegate.turn != turn;
 }
 
 /// The back of a card, as it lies in the deck.

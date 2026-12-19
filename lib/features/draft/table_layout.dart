@@ -14,10 +14,6 @@ typedef FanPlace = ({Offset center, double angle});
 class TableLayout {
   TableLayout(this.size, this.me);
 
-  /// The table needs at least this size; smaller screens scale it down.
-  static const minHeight = 744.0;
-  static const minWidth = 393.0;
-
   static const margin = 20.0;
   static const headerHeight = 40.0;
   static const statusHeight = 38.0;

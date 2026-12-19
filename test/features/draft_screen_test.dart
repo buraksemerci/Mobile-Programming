@@ -4,16 +4,28 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:football_blind_draft/app/theme.dart';
+import 'package:football_blind_draft/app/widgets/club_crest.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
+import 'package:football_blind_draft/core/models/club.dart';
 import 'package:football_blind_draft/core/models/side.dart';
 import 'package:football_blind_draft/features/draft/draft_screen.dart';
-import 'package:football_blind_draft/features/draft/widgets.dart';
-import 'package:football_blind_draft/services/bot_draft_room.dart';
+import 'package:football_blind_draft/services/bot_match_room.dart';
+
+final _kbs = Club(
+  name: 'Kuzey Boğaz SK',
+  code: 'KBS',
+  crest: starterCrests.first,
+);
+final _yld = botClubs.first;
 
 void main() {
   final players = parsePlayers(
     File('assets/data/players.json').readAsStringSync(),
   );
+
+  late BotMatchRoom room;
+  var isFinished = false;
+  setUp(() => isFinished = false);
 
   Future<void> openDraft(WidgetTester tester, Size size, int seed) async {
     tester.view.physicalSize = size;
@@ -23,9 +35,10 @@ void main() {
       MaterialApp(
         theme: buildTheme(),
         home: DraftScreen(
-          createRoom: () => BotDraftRoom(
+          onFinished: () => isFinished = true,
+          room: room = BotMatchRoom(
             players: players,
-            clubs: const {Side.home: 'KBS', Side.away: 'YLD'},
+            clubs: {Side.home: _kbs, Side.away: _yld},
             random: Random(seed),
             clock: () => tester.binding.clock.now().millisecondsSinceEpoch,
           ),
@@ -44,18 +57,24 @@ void main() {
       await openDraft(tester, size, 3);
       expect(find.text('1 / 12'), findsOneWidget);
       final counter = tester.getRect(find.text('1 / 12'));
-      for (final crest in find.byType(Crest).evaluate()) {
+      for (final crest in find.byType(ClubCrest).evaluate()) {
         final rect = tester.getRect(find.byWidget(crest.widget));
         expect(rect.overlaps(counter), isFalse);
       }
       for (var i = 0; i < 4000; i++) {
-        if (find.text('Done').evaluate().isNotEmpty) break;
+        if (isFinished) break;
         // Taps on a disabled button simply do nothing.
-        if (i % 14 == 0) await tester.tap(bidButton(), warnIfMissed: false);
+        if (i % 14 == 0) {
+          if (bidButton().evaluate().isNotEmpty) {
+            await tester.tap(bidButton(), warnIfMissed: false);
+          }
+        }
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(find.text('Done'), findsOneWidget);
+      expect(isFinished, isTrue);
+      expect(room.state.value.squad(Side.home), hasLength(6));
       await tester.pumpWidget(const SizedBox());
+      room.dispose();
     });
   }
 
@@ -76,10 +95,18 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('KBS leads')), findsOneWidget);
     expect(find.text('${before + 1}'), findsWidgets);
     await tester.pumpWidget(const SizedBox());
+    room.dispose();
   });
 
   for (final canLeave in [true, false]) {
     testWidgets('the draft can be left: $canLeave', (tester) async {
+      final room = _Room(
+        players: players,
+        clubs: {Side.home: _kbs, Side.away: _yld},
+        random: Random(3),
+        clock: () => tester.binding.clock.now().millisecondsSinceEpoch,
+        canLeave: canLeave,
+      );
       final navigator = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
         MaterialApp(
@@ -90,15 +117,7 @@ void main() {
       );
       navigator.currentState!.push(
         MaterialPageRoute<void>(
-          builder: (_) => DraftScreen(
-            createRoom: () => _Room(
-              players: players,
-              clubs: const {Side.home: 'KBS', Side.away: 'YLD'},
-              random: Random(3),
-              clock: () => tester.binding.clock.now().millisecondsSinceEpoch,
-              canLeave: canLeave,
-            ),
-          ),
+          builder: (_) => DraftScreen(room: room, onFinished: () {}),
         ),
       );
       await tester.pump();
@@ -114,12 +133,13 @@ void main() {
         canLeave ? findsNothing : findsOneWidget,
       );
       await tester.pumpWidget(const SizedBox());
+      room.dispose();
     });
   }
 }
 
 /// A room that can behave like one with a person on the other side.
-class _Room extends BotDraftRoom {
+class _Room extends BotMatchRoom {
   _Room({
     required super.players,
     required super.clubs,

@@ -1,0 +1,51 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && newData.exists() && (!data.exists() || data.child('createdAt').val() < now - 3600000) && newData.child('host').val() === auth.uid && newData.child('createdAt').val() === now && !newData.child('guest').exists()",
+        "guest": {
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && data.parent().child('host').exists() && data.parent().child('host').val() !== auth.uid"
+        },
+        "startsAt": {
+          ".write": "auth != null && !data.exists() && newData.parent().child('guest').val() === auth.uid && newData.val() === now"
+        },
+        "clubs": {
+          "away": {
+            ".write": "auth != null && !data.exists() && newData.parent().parent().child('guest').val() === auth.uid"
+          }
+        },
+        "bids": {
+          "$card": {
+            "$bid": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child(newData.child('side').val() === 'home' ? 'host' : 'guest').val() === auth.uid",
+              ".validate": "newData.hasChildren(['side', 'index', 'amount', 'at']) && (newData.child('side').val() === 'home' || newData.child('side').val() === 'away') && newData.child('index').isNumber() && $bid === 'b' + newData.child('index').val() && newData.child('at').val() === now && newData.child('amount').isNumber() && newData.child('amount').val() >= 1 && newData.child('amount').val() <= 30 && (newData.child('index').val() === 0 || (data.parent().child('b' + (newData.child('index').val() - 1)).exists() && data.parent().child('b' + (newData.child('index').val() - 1)).child('side').val() !== newData.child('side').val() && data.parent().child('b' + (newData.child('index').val() - 1)).child('amount').val() < newData.child('amount').val() && data.parent().child('b' + (newData.child('index').val() - 1)).child('at').val() + 5000 > now))"
+            }
+          }
+        },
+        "left": {
+          "$side": {
+            ".write": "auth != null && root.child('rooms').child($code).child($side === 'home' ? 'host' : 'guest').val() === auth.uid",
+            ".validate": "newData.val() === now"
+          }
+        },
+        "ready": {
+          "$side": {
+            ".write": "auth != null && newData.val() === true && root.child('rooms').child($code).child($side === 'home' ? 'host' : 'guest').val() === auth.uid"
+          }
+        },
+        "walkover": {
+          ".write": "auth != null && !data.exists() && ((newData.val() === 'home' && data.parent().child('host').val() === auth.uid && data.parent().child('left/away').val() < now - 15000) || (newData.val() === 'away' && data.parent().child('guest').val() === auth.uid && data.parent().child('left/home').val() < now - 15000))"
+        }
+      }
+    },
+    "plans": {
+      "$match": {
+        ".read": "auth != null && data.child('home').exists() && data.child('away').exists()",
+        "$side": {
+          ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child(newData.child('room').val()).child('match').val() === $match && root.child('rooms').child(newData.child('room').val()).child($side === 'home' ? 'host' : 'guest').val() === auth.uid"
+        }
+      }
+    }
+  }
+}

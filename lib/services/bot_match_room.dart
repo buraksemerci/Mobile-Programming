@@ -7,13 +7,17 @@ import '../core/bot/bot_player.dart';
 import '../core/draft/auction_engine.dart';
 import '../core/draft/auction_state.dart';
 import '../core/draft/player_pool.dart';
+import '../core/models/club.dart';
 import '../core/models/player_card.dart';
 import '../core/models/side.dart';
-import 'draft_room.dart';
+import '../core/models/team_plan.dart';
+import '../core/sim/match_result.dart';
+import '../core/sim/match_simulator.dart';
+import 'match_room.dart';
 
-/// A draft against [BotPlayer] that runs entirely on this phone.
-class BotDraftRoom implements DraftRoom {
-  BotDraftRoom({
+/// A match against [BotPlayer] that runs entirely on this phone.
+class BotMatchRoom implements MatchRoom {
+  BotMatchRoom({
     required List<PlayerCard> players,
     required this.clubs,
     Random? random,
@@ -44,13 +48,16 @@ class BotDraftRoom implements DraftRoom {
   int? _botMovesAt;
 
   @override
-  final Map<Side, String> clubs;
+  final Map<Side, Club> clubs;
 
   @override
   Side get mySide => Side.home;
 
   @override
   bool get canLeave => true;
+
+  @override
+  ValueListenable<Side?> get walkover => neverWalkover;
 
   @override
   ValueListenable<AuctionState> get state => _state;
@@ -60,6 +67,10 @@ class BotDraftRoom implements DraftRoom {
 
   @override
   Future<void> placeBid(int amount) async => _bid(mySide, amount);
+
+  @override
+  Future<MatchResult> submitPlan(TeamPlan plan) async => const MatchSimulator()
+      .simulate(plan, _bot.makePlan(_state.value), _random.nextInt(1 << 32));
 
   @override
   void dispose() {

@@ -1,26 +1,37 @@
-import 'dart:math';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/theme.dart';
-import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
+import '../../app/widgets/table_view.dart';
 import '../../core/draft/auction_state.dart';
-import '../../services/draft_room.dart';
+import '../../services/match_room.dart';
 import 'draft_table.dart';
 import 'draft_view_model.dart';
 import 'table_layout.dart';
-import 'table_surface.dart';
 import 'widgets.dart';
 
 /// S6 · the live auction, played across a table. The shared clock moves the
 /// draft along; no player ever has to close or confirm anything.
 class DraftScreen extends StatefulWidget {
-  const DraftScreen({super.key, required this.createRoom});
+  const DraftScreen({
+    super.key,
+    required this.room,
+    required this.onFinished,
+    this.coach,
+  });
 
-  final DraftRoom Function() createRoom;
+  /// How long both full squads stay on the table before the plan phase.
+  static const revealMs = 3000;
+
+  final MatchRoom room;
+  final VoidCallback onFinished;
+
+  /// Drawn over the table, for the tutorial.
+  final Widget Function(TableLayout layout)? coach;
 
   @override
   State<DraftScreen> createState() => _DraftScreenState();
@@ -28,9 +39,10 @@ class DraftScreen extends StatefulWidget {
 
 class _DraftScreenState extends State<DraftScreen>
     with SingleTickerProviderStateMixin {
-  late final _viewModel = DraftViewModel(widget.createRoom());
+  late final _viewModel = DraftViewModel(widget.room);
   late final Ticker _ticker;
   late AuctionState _felt = _viewModel.state;
+  Timer? _reveal;
 
   @override
   void initState() {
@@ -41,6 +53,7 @@ class _DraftScreenState extends State<DraftScreen>
 
   @override
   void dispose() {
+    _reveal?.cancel();
     _ticker.dispose();
     _viewModel
       ..removeListener(_feel)
@@ -55,6 +68,10 @@ class _DraftScreenState extends State<DraftScreen>
     if (now.phase == AuctionPhase.finished) {
       _ticker.stop();
       setState(() {});
+      _reveal ??= Timer(
+        const Duration(milliseconds: DraftScreen.revealMs),
+        widget.onFinished,
+      );
     } else if (now.phase == AuctionPhase.sold &&
         before.phase != AuctionPhase.sold) {
       HapticFeedback.heavyImpact();
@@ -73,39 +90,14 @@ class _DraftScreenState extends State<DraftScreen>
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: _viewModel.isFinished,
+    canPop: false,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop && _viewModel.room.canLeave) _leave();
     },
     child: Scaffold(
-      body: Stack(
-        children: [
-          const Positioned.fill(child: TableSurface()),
-          Positioned.fill(child: TableGlow(_viewModel)),
-          SafeArea(
-            minimum: const EdgeInsets.only(bottom: 16),
-            // The type is already large, and the whole table must be visible.
-            child: MediaQuery.withNoTextScaling(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final height = constraints.maxHeight;
-                  final scale = [
-                    1.0,
-                    height / TableLayout.minHeight,
-                    constraints.maxWidth / TableLayout.minWidth,
-                  ].reduce(min);
-                  final size = Size(
-                    constraints.maxWidth / scale,
-                    height / scale,
-                  );
-                  return FittedBox(
-                    child: SizedBox.fromSize(size: size, child: _table(size)),
-                  );
-                },
-              ),
-            ),
-          ),
-        ],
+      body: TableView(
+        background: TableGlow(_viewModel),
+        builder: (context, size) => _table(size),
       ),
     ),
   );
@@ -116,19 +108,20 @@ class _DraftScreenState extends State<DraftScreen>
       clipBehavior: Clip.none,
       children: [
         Positioned.fromRect(rect: layout.header, child: _header()),
-        if (!_viewModel.isFinished)
+        if (!_viewModel.isFinished) ...[
           Positioned.fromRect(rect: layout.status, child: _status()),
-        Positioned.fromRect(
-          rect: layout.bidBar,
-          child: _viewModel.isFinished
-              ? FbdButton('Done', onPressed: _leave)
-              : BidBar(viewModel: _viewModel, onBid: _viewModel.bid),
-        ),
+          Positioned.fromRect(
+            rect: layout.bidBar,
+            child: BidBar(viewModel: _viewModel, onBid: _viewModel.bid),
+          ),
+        ],
         Positioned.fill(
           child: IgnorePointer(
             child: DraftTable(viewModel: _viewModel, layout: layout),
           ),
         ),
+        if (widget.coach case final coach?)
+          Positioned.fill(child: coach(layout)),
       ],
     );
   }

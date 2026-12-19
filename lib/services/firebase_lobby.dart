@@ -1,0 +1,141 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
+
+import '../core/models/club.dart';
+import '../core/models/side.dart';
+import 'firebase_room_link.dart';
+import 'lobby.dart';
+import 'room_link.dart';
+
+/// Rooms in the Firebase Realtime Database. `firebase/database.rules.json`
+/// decides who may write what.
+class FirebaseLobby implements Lobby {
+  FirebaseLobby(this._options);
+
+  static const codeLength = 4;
+
+  /// Without letters that are easily mistaken for another.
+  static const _letters = 'ABCDEFGHJKLMNPRSTUVYZ';
+  static const _timeout = Duration(seconds: 12);
+
+  final FirebaseOptions _options;
+  final _random = Random.secure();
+  Future<_Session>? _session;
+
+  /// Signs in without an account; the same identity stays on this phone.
+  Future<_Session> _connect() async {
+    if (_session case final session?) return session;
+    final session = _session = _signIn();
+    try {
+      return await session;
+    } catch (_) {
+      _session = null;
+      throw const LobbyException(JoinError.offline);
+    }
+  }
+
+  Future<_Session> _signIn() async {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(options: _options);
+    }
+    final auth = FirebaseAuth.instance;
+    final user =
+        auth.currentUser ??
+        (await auth.signInAnonymously().timeout(_timeout)).user!;
+    final database = FirebaseDatabase.instance;
+    final clock = ServerClock(database);
+    await clock.ready.timeout(_timeout);
+    return _Session(user.uid, database, clock);
+  }
+
+  @override
+  Future<OpenRoom> open(Club club) async {
+    final session = await _connect();
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final code = [
+        for (var i = 0; i < codeLength; i++)
+          _letters[_random.nextInt(_letters.length)],
+      ].join();
+      final room = session.database.ref('rooms/$code');
+      try {
+        await room
+            .set({
+              'host': session.uid,
+              'match': session.database.ref('plans').push().key,
+              'seed': _random.nextInt(1 << 32),
+              'createdAt': ServerValue.timestamp,
+              'clubs': {'home': club.toJson()},
+            })
+            .timeout(_timeout);
+      } on FirebaseException {
+        continue; // The code is taken.
+      } on TimeoutException {
+        break;
+      }
+      return _FirebaseOpenRoom(code, room, session.clock);
+    }
+    throw const LobbyException(JoinError.offline);
+  }
+
+  @override
+  Future<RoomLink> join(String code, Club club) async {
+    final session = await _connect();
+    final room = session.database.ref('rooms/$code');
+    try {
+      final before = (await room.get().timeout(_timeout)).value;
+      if (before is! Map) throw const LobbyException(JoinError.noRoom);
+      if (before['guest'] != null || before['host'] == session.uid) {
+        throw const LobbyException(JoinError.full);
+      }
+      await room
+          .update({
+            'guest': session.uid,
+            'clubs/away': club.toJson(),
+            'startsAt': ServerValue.timestamp,
+          })
+          .timeout(_timeout);
+      final after = (await room.get().timeout(_timeout)).value! as Map;
+      return FirebaseRoomLink(room, after, Side.away, session.clock);
+    } on FirebaseException {
+      throw const LobbyException(JoinError.full);
+    } on TimeoutException {
+      throw const LobbyException(JoinError.offline);
+    }
+  }
+}
+
+class _Session {
+  const _Session(this.uid, this.database, this.clock);
+
+  final String uid;
+  final FirebaseDatabase database;
+  final ServerClock clock;
+}
+
+class _FirebaseOpenRoom implements OpenRoom {
+  _FirebaseOpenRoom(this.code, this._room, ServerClock clock) {
+    _startsAt = _room.child('startsAt').onValue.listen((event) async {
+      if (event.snapshot.value == null) return;
+      await _startsAt.cancel();
+      final room = (await _room.get()).value! as Map;
+      _joined.complete(FirebaseRoomLink(_room, room, Side.home, clock));
+    });
+  }
+
+  @override
+  final String code;
+
+  final DatabaseReference _room;
+  final _joined = Completer<RoomLink>();
+  late final StreamSubscription<DatabaseEvent> _startsAt;
+
+  @override
+  Future<RoomLink> get joined => _joined.future;
+
+  @override
+  Future<void> close() => _startsAt.cancel();
+}

@@ -89,8 +89,7 @@ TeamScore teamScore(TeamPlan plan, {Tactic? opponentTactic}) {
   );
 }
 
-/// Best formation and line-up for a squad. Used by the bot and when a player
-/// runs out of planning time.
+/// Best formation and line-up for a squad. Used by the bot.
 TeamPlan bestPlan(
   List<PlayerCard> squad, {
   Tactic tactic = Tactic.press,

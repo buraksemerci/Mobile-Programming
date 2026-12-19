@@ -3,10 +3,12 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/player_card_view.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/squad_card.dart';
 import '../../core/draft/auction_state.dart';
+import '../../core/models/club.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import 'draft_timeline.dart';
@@ -93,8 +95,8 @@ class _DraftTableState extends State<DraftTable> {
   TableLayout get _layout => widget.layout;
   AuctionState get _state => _viewModel.state;
 
-  Kit _kitOf(Side side) =>
-      side == _viewModel.me ? ClubLook.mine.kit : ClubLook.theirs.kit;
+  Club _clubOf(Side side) => _viewModel.room.clubs[side]!;
+  Kit _kitOf(Side side) => Kit.of(_clubOf(side));
 
   Widget _smallCard(PlayerCard card, Side side) => _smallCards.putIfAbsent(
     (card, side),
@@ -147,8 +149,6 @@ class _DraftTableState extends State<DraftTable> {
   }
 
   List<Widget> _zone(Side side, DraftTimeline timeline) {
-    final isMine = side == _viewModel.me;
-    final look = isMine ? ClubLook.mine : ClubLook.theirs;
     final squad = [
       for (final (i, pick) in _state.picks.indexed)
         if (pick.side == side && timeline.flight(i) == 1) pick.card,
@@ -166,7 +166,7 @@ class _DraftTableState extends State<DraftTable> {
       Positioned.fromRect(
         rect: _layout.clubInfo(side),
         child: ClubInfo(
-          club: _viewModel.room.clubs[side]!,
+          club: _clubOf(side).code,
           coins: _state.coins[side]!,
           color: sideColor(_viewModel, side),
         ),
@@ -175,7 +175,10 @@ class _DraftTableState extends State<DraftTable> {
         _inFan(_layout.fan(side, i, fanCount), _smallCard(card, side)),
       Positioned.fromRect(
         rect: _layout.crest(side),
-        child: Transform.scale(scale: 1 + 0.1 * beat, child: Crest(look.crest)),
+        child: Transform.scale(
+          scale: 1 + 0.1 * beat,
+          child: ClubCrest(_clubOf(side), hasEdge: true),
+        ),
       ),
     ];
   }
@@ -393,10 +396,10 @@ class _DraftTableState extends State<DraftTable> {
               center:
                   Offset.lerp(from, to, Curves.easeIn.transform(t))! +
                   Offset(sin(t * pi) * (i.isEven ? 1 : -1) * 8 * (i + 1), 0),
-              width: 24,
-              height: 24,
+              width: 28,
+              height: 28,
             ),
-            child: const Coin(size: 24),
+            child: Coin(size: 28, turn: t * 2 + i * 0.2),
           ),
     ];
   }
@@ -415,7 +418,7 @@ class _DraftTableState extends State<DraftTable> {
           Text(
             average(side).toStringAsFixed(1),
             semanticsLabel:
-                '${_viewModel.room.clubs[side]} average '
+                '${_clubOf(side).code} average '
                 '${average(side).toStringAsFixed(1)}',
             style: FbdText.rating.copyWith(color: sideColor(_viewModel, side)),
           ),

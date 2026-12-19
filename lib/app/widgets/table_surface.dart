@@ -2,7 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../../app/theme.dart';
+import '../theme.dart';
 
 /// The table top: a football pitch printed on paper, with mown stripes, the
 /// pitch lines and halftone dots that thicken towards both ends.
