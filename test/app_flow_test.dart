@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:football_blind_draft/features/plan/plan_controls.dart';
 import 'package:football_blind_draft/app/app.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
 import 'package:football_blind_draft/core/models/club.dart';
@@ -71,7 +72,7 @@ void main() {
         ('ONE CARD AT A TIME', null),
         ('BID FOR HIM', '+1'),
         ("NO ANSWER? HE'S YOURS", null),
-        ('30 COINS FOR 6 PLAYERS', null),
+        ('30 COINS FOR 8 PLAYERS', null),
         ('RED: YOUR RIVAL LEADS', null),
         ('JUMP OVER HIM', '+5'),
         ('NOT WORTH IT? JUST WAIT', null),
@@ -94,30 +95,44 @@ void main() {
       await until(tester, find.text('SWAP THEM'), seconds: 20);
       await tester.pump(const Duration(milliseconds: 500));
       final wrong = [find.textContaining('CB −15'), find.text('ST −15')];
+      final striker = tester.getCenter(wrong.last);
       await tester.tap(wrong.first);
       await tester.pump();
-      await tester.tap(wrong.last);
+      // Every place now shows what the striker in defence would lose there.
+      expect(find.text('ST'), findsWidgets);
+      await tester.tapAt(striker);
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('EACH ONE BEATS THE NEXT'), findsOneWidget);
+      expect(find.text('BRING THEM ON AT HALF TIME'), findsOneWidget);
+      await tester.tap(find.byType(Coach));
+      await tester.pump();
+      expect(find.text('PICK WHAT SUITS YOUR TEAM'), findsOneWidget);
       await tester.tap(find.byType(Coach));
       await tester.pump();
       expect(find.text('LOCK IT IN'), findsOneWidget);
-      await tester.tap(find.text('Ready'));
+      await tester.tap(find.byType(ReadyButton));
       await until(tester, find.byType(ClubScreen));
-      await tester.pump(const Duration(milliseconds: 500));
+      // The screens' parts come in from the edges.
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(store.isTutorialDone, isTrue);
 
       await tester.enterText(find.byType(TextField).first, 'Kuzey Boğaz SK');
       await tester.pump();
-      await tester.tap(find.text('Save club'));
+      await tester.tap(find.text('SAVE CLUB'));
       await until(tester, find.byType(HomeScreen));
-      await tester.pump(const Duration(milliseconds: 500));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
       expect(store.club!.code, 'KBS');
       expect(find.text('KUZEY BOĞAZ SK'), findsOneWidget);
 
       for (final tab in ['CLUB', 'MATCHES', 'RULES', 'PLAY']) {
         await tester.tap(find.text(tab).last);
-        await tester.pump();
+        // The open tab's parts leave, the new tab's come in.
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
       }
       await tester.pumpWidget(const SizedBox());
     });
@@ -133,7 +148,9 @@ void main() {
     final store = await openApp(tester, {'tutorialDone': true});
     await store.saveClub(club);
     await until(tester, find.byType(HomeScreen), seconds: 10);
-    await tester.pump(const Duration(milliseconds: 500));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     await tester.tap(find.byType(PlayTicket));
     await until(tester, find.byType(DraftScreen));
@@ -146,6 +163,46 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(CardBack), findsWidgets);
     await until(tester, find.byType(ClubScreen), seconds: 4);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Turkish can be chosen in the settings', (tester) async {
+    useScreen(tester, const Size(360, 640));
+    final store = await openApp(tester, {
+      'tutorialDone': true,
+      'language': 'en',
+    });
+    await store.saveClub(botClubs.first);
+    await until(tester, find.byType(HomeScreen), seconds: 10);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.byTooltip('SETTINGS'));
+    await tester.pump();
+    // The menu goes to the edges, the settings come in.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Türkçe'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('AYARLAR'), findsOneWidget);
+    await tester.tap(find.byType(Switch));
+    await tester.pump();
+    expect((store.language, store.hasVibration), ('tr', false));
+    await tester.tap(find.byTooltip('Kapat'));
+    await tester.pump();
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('OYNA'), findsWidgets);
+    for (final tab in ['KULÜP', 'MAÇLAR', 'KURALLAR']) {
+      await tester.tap(find.text(tab));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+    store.saveVibration(isOn: true);
     await tester.pumpWidget(const SizedBox());
   });
 

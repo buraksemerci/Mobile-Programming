@@ -36,18 +36,18 @@ void main() {
       }
       state = engine.tick(state, state.deadline);
     }
-    expect(state.picks, hasLength(12));
+    expect(state.picks, hasLength(16));
     final start = state.deadline - AuctionEngine.soldPauseMs(state);
     var landed = 0;
     for (var now = start; now < state.deadline; now += 10) {
       final timeline = DraftTimeline(state, now);
       final count = [
-        for (var i = 0; i < 12; i++)
+        for (var i = 0; i < 16; i++)
           if (timeline.flight(i) == 1) i,
       ].length;
-      expect(count - landed, inInclusiveRange(0, now == start ? 11 : 1));
+      expect(count - landed, inInclusiveRange(0, now == start ? 15 : 1));
       landed = count;
     }
-    expect(landed, 12);
+    expect(landed, 16);
   });
 }

@@ -1,21 +1,25 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../../core/draft/auction_state.dart';
 import '../../core/models/club.dart';
 import '../../core/models/match_record.dart';
+import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/models/team_plan.dart';
 import '../../core/sim/match_result.dart';
 import '../../services/game_store.dart';
 import '../../services/match_room.dart';
 import '../draft/draft_screen.dart';
+import '../draft/table_layout.dart';
 import '../plan/plan_screen.dart';
 import '../plan/plan_view_model.dart';
 import 'match_screen.dart';
 import 'result_screen.dart';
-import 'versus.dart';
+import 'meet_screen.dart';
 
-enum _Stage { versus, draft, plan, match, result }
+enum _Stage { versus, draft, plan, firstHalf, halfTime, secondHalf, result }
 
 /// One match from the first handshake to the result. Every stage ends by
 /// itself, so two phones stay together.
@@ -26,9 +30,18 @@ class MatchFlow extends StatefulWidget {
     required this.rival,
     required this.createRoom,
     required this.onAgain,
+    this.onStage,
+    this.searchMs = 0,
   });
 
-  static const planMs = 45000;
+  /// How long a rival is looked for before the match; 0 when it is known.
+  final int searchMs;
+
+  /// Longest wait for the first plan, in case both put the phone away.
+  static const planMs = 120000;
+
+  /// Both have the same time for their changes at half time.
+  static const halfTimeMs = 30000;
 
   final GameStore store;
   final Club rival;
@@ -36,6 +49,9 @@ class MatchFlow extends StatefulWidget {
   /// Opens the room; the first card is dealt at once.
   final MatchRoom Function() createRoom;
   final VoidCallback onAgain;
+
+  /// Told the name of every stage as it is shown; for the transition lab.
+  final ValueChanged<String>? onStage;
 
   @override
   State<MatchFlow> createState() => _MatchFlowState();
@@ -45,7 +61,9 @@ class _MatchFlowState extends State<MatchFlow> {
   _Stage _stage = _Stage.versus;
   MatchRoom? _room;
   PlanViewModel? _plan;
+  MatchResult? _firstHalf;
   MatchResult? _result;
+  int _halfTimeEnd = 0;
 
   AuctionState get _draft => _room!.state.value;
   Side get _me => _room!.mySide;
@@ -67,17 +85,32 @@ class _MatchFlowState extends State<MatchFlow> {
 
   void _startPlan() => setState(() {
     _plan = PlanViewModel(
-      PlanViewModel.fromBack(_draft.squad(_me)),
+      PlanViewModel.inOrder(_draft.squad(_me)),
       boostIds: widget.store.boostIds,
-    );
+    )..takePlaces();
     _stage = _Stage.plan;
   });
 
   Future<void> _play(TeamPlan plan) async {
-    final result = await _room!.submitPlan(plan);
+    final firstHalf = await _room!.submitPlan(plan);
+    if (!mounted || _result != null) return;
+    setState(() {
+      _firstHalf = firstHalf;
+      _stage = _Stage.firstHalf;
+    });
+  }
+
+  void _startHalfTime() {
+    _plan!.startHalfTime(_firstHalf!.strength);
+    _halfTimeEnd = _room!.now() + MatchFlow.halfTimeMs;
+    setState(() => _stage = _Stage.halfTime);
+  }
+
+  Future<void> _playOn(TeamPlan plan) async {
+    final result = await _room!.submitHalfTimePlan(plan);
     if (!mounted || _result != null) return;
     _save(result);
-    setState(() => _stage = _Stage.match);
+    setState(() => _stage = _Stage.secondHalf);
   }
 
   /// The other player is gone: straight to the result.
@@ -104,48 +137,128 @@ class _MatchFlowState extends State<MatchFlow> {
     );
   }
 
-  /// The plan phase starts when the full squads have been shown.
-  int _planTimeLeft() =>
-      _draft.deadline + DraftScreen.revealMs + MatchFlow.planMs - _room!.now();
+  /// The plan phase starts when the full squads have been shown. Once one
+  /// player is ready, the other has [PlanScreen.hurryMs] left.
+  int _planTimeLeft() {
+    final end = _draft.deadline + DraftScreen.revealMs + MatchFlow.planMs;
+    final firstPlanAt = _room!.firstPlanAt.value;
+    return min(
+          end,
+          firstPlanAt == null ? end : firstPlanAt + PlanScreen.hurryMs,
+        ) -
+        _room!.now();
+  }
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: const Duration(milliseconds: 300),
-    child: KeyedSubtree(key: ValueKey(_stage), child: _screen()),
-  );
+  // The draft table turns into the coach's screen without a cut.
+  Widget build(BuildContext context) {
+    widget.onStage?.call(_stage.name);
+    return AnimatedSwitcher(
+      // From the draft to the result every screen hands over to the next by
+      // itself.
+      duration: _stage != _Stage.result
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
+      child: KeyedSubtree(key: ValueKey(_stage), child: _screen()),
+    );
+  }
 
   Widget _screen() => switch (_stage) {
     _Stage.versus => PopScope(
       canPop: false,
-      child: VersusScreen(
+      child: MeetScreen(
         mine: widget.store.club!,
         rival: widget.rival,
+        searchMs: widget.searchMs,
+        onCancel: _leave,
         onDone: _startDraft,
       ),
     ),
     _Stage.draft => DraftScreen(room: _room!, onFinished: _startPlan),
-    _Stage.plan => PlanScreen(
-      viewModel: _plan!,
-      club: _room!.clubs[_me]!,
-      rival: widget.rival,
-      rivalSquad: _draft.squad(_me.other),
-      remainingMs: _planTimeLeft,
-      onLeave: _room!.canLeave ? _leave : null,
+    _Stage.plan => _planScreen(
+      timeLeft: _planTimeLeft,
       onReady: _play,
+      enterFrom: _fromFan,
     ),
-    _Stage.match => MatchScreen(
-      clubs: _room!.clubs,
-      me: _me,
-      result: _result!,
-      players: {for (final card in _draft.pool) card.id: card},
+    _Stage.firstHalf => _matchScreen(
+      _firstHalf!,
+      isHalfTime: true,
+      onOver: _startHalfTime,
+    ),
+    _Stage.halfTime => _planScreen(
+      slideIn: true,
+      halfTime: (_firstHalf!.goals(_me), _firstHalf!.goals(_me.other)),
+      timeLeft: () => _halfTimeEnd - _room!.now(),
+      onReady: _playOn,
+    ),
+    _Stage.secondHalf => _matchScreen(
+      _result!,
+      from: 1,
       onOver: () => setState(() => _stage = _Stage.result),
     ),
     _Stage.result => ResultScreen(
       clubs: _room!.clubs,
       me: _me,
       result: _result!,
+      players: _players,
       onAgain: widget.onAgain,
       onHome: _leave,
     ),
+  };
+
+  Widget _planScreen({
+    required int Function() timeLeft,
+    required ValueChanged<TeamPlan> onReady,
+    (int, int)? halfTime,
+    Map<String, FanPlace> Function(Size size)? enterFrom,
+    bool slideIn = false,
+  }) => PlanScreen(
+    enterFrom: enterFrom,
+    slideIn: slideIn,
+    viewModel: _plan!,
+    club: _room!.clubs[_me]!,
+    rival: widget.rival,
+    rivalSquad: _draft.squad(_me.other),
+    halfTime: halfTime,
+    // The bot waits as long as it takes.
+    remainingMs: _room!.canLeave ? null : timeLeft,
+    onLeave: _room!.canLeave ? _leave : null,
+    onReady: onReady,
+  );
+
+  Widget _matchScreen(
+    MatchResult result, {
+    required VoidCallback onOver,
+    int from = 0,
+    bool isHalfTime = false,
+  }) => MatchScreen(
+    clubs: _room!.clubs,
+    me: _me,
+    result: result,
+    from: from,
+    isHalfTime: isHalfTime,
+    players: _players,
+    onOver: onOver,
+    coach: (
+      formation: _plan!.formation,
+      squad: _plan!.squad,
+      tired: from == 0
+          ? null
+          : [for (var i = 0; i < _plan!.squad.length; i++) _plan!.tired(i)],
+    ),
+  );
+
+  /// Where my cards lay in the fan when the draft ended.
+  Map<String, FanPlace> _fromFan(Size size) {
+    final layout = TableLayout(size, _me);
+    final squad = _draft.squad(_me);
+    return {
+      for (final (i, card) in squad.indexed)
+        card.id: layout.fan(_me, i, squad.length.toDouble()),
+    };
+  }
+
+  Map<String, PlayerCard> get _players => {
+    for (final card in _draft.pool) card.id: card,
   };
 }

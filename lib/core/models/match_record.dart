@@ -34,12 +34,14 @@ class MatchRecord {
   final bool isWon;
   final DateTime playedAt;
 
-  /// The result after 90 minutes; penalties do not count.
-  Outcome get outcome => goals > conceded
+  bool get hasPenalties => penalties + penaltiesConceded > 0;
+
+  /// A match that went to penalties has a winner.
+  Outcome get outcome => isWon
       ? Outcome.win
-      : goals < conceded
-      ? Outcome.loss
-      : Outcome.draw;
+      : goals == conceded && !hasPenalties
+      ? Outcome.draw
+      : Outcome.loss;
 
   Map<String, dynamic> toJson() => {
     'opponent': opponent.toJson(),

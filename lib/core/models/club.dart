@@ -60,7 +60,12 @@ class CrestDesign {
 }
 
 class Club {
-  const Club({required this.name, required this.code, required this.crest});
+  const Club({
+    required this.name,
+    required this.code,
+    required this.crest,
+    this.pitch = 0,
+  });
 
   factory Club.fromJson(Map<String, dynamic> json) => Club(
     name: json['name'] as String,
@@ -68,6 +73,7 @@ class Club {
     crest: CrestDesign.fromJson(
       Map<String, dynamic>.from(json['crest'] as Map),
     ),
+    pitch: json['pitch'] as int? ?? 0,
   );
 
   static const minNameLength = 3;
@@ -81,10 +87,17 @@ class Club {
   final String code;
   final CrestDesign crest;
 
+  /// The grass the club plays on, an index of the pitch themes.
+  final int pitch;
+
+  Club withPitch(int pitch) =>
+      Club(name: name, code: code, crest: crest, pitch: pitch);
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'code': code,
     'crest': crest.toJson(),
+    'pitch': pitch,
   };
 }
 

@@ -1,23 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../app/text.dart';
+import '../../app/haptics.dart';
+import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/fbd_icon.dart';
+import '../../app/widgets/halo.dart';
 import '../../services/game_store.dart';
 import 'club_tab.dart';
 import 'matches_tab.dart';
 import 'play_tab.dart';
 import 'rules_tab.dart';
 
-enum HomeTab {
-  play('Play'),
-  club('Club'),
-  matches('Matches'),
-  rules('Rules');
-
-  const HomeTab(this.label);
-  final String label;
-}
+enum HomeTab { play, club, matches, rules }
 
 /// The main menu: four tabs over a bottom bar.
 class HomeScreen extends StatefulWidget {
@@ -25,8 +20,9 @@ class HomeScreen extends StatefulWidget {
     super.key,
     required this.store,
     required this.onPlay,
+    required this.onPractice,
     required this.onFriend,
-    required this.onTutorial,
+    required this.onSettings,
   });
 
   final GameStore store;
@@ -34,9 +30,13 @@ class HomeScreen extends StatefulWidget {
   /// Opens a match; completes when the player is back.
   final Future<void> Function() onPlay;
 
-  /// Null while playing online is not set up.
-  final VoidCallback? onFriend;
-  final VoidCallback onTutorial;
+  /// Opens a match against the bot straight away.
+  final Future<void> Function() onPractice;
+
+  /// Opens playing with a friend; completes when the player is back. Null
+  /// while playing online is not set up.
+  final Future<void> Function()? onFriend;
+  final Future<void> Function() onSettings;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -44,80 +44,157 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   HomeTab _tab = HomeTab.play;
+  final _stage = GlobalKey<StageState>();
 
-  void _open(HomeTab tab) {
-    HapticFeedback.selectionClick();
-    setState(() => _tab = tab);
+  /// The open tab's own stage: a new one for every tab, so its parts come in.
+  var _tabStage = GlobalKey<StageState>();
+  bool _isSwitching = false;
+
+  /// The tab the bar shows as open: the new one at once, while the old one
+  /// is still leaving.
+  HomeTab _chosen = HomeTab.play;
+
+  /// The menu goes to the edges before [open] and comes back after it.
+  Future<void> _away(Future<void> Function() open) async {
+    final stage = _stage.currentState, tab = _tabStage.currentState;
+    await Future.wait([?stage?.leave(), ?tab?.leave()]);
+    await open();
+    if (mounted) await Future.wait([?stage?.come(), ?tab?.come()]);
+  }
+
+  /// The open tab's parts go to their edges, then the new tab's come in.
+  Future<void> _open(HomeTab tab) async {
+    if (tab == _tab || _isSwitching) return;
+    Haptics.select();
+    _isSwitching = true;
+    setState(() => _chosen = tab);
+    await _tabStage.currentState?.leave();
+    if (!mounted) return;
+    setState(() {
+      _tab = tab;
+      _tabStage = GlobalKey<StageState>();
+      _isSwitching = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: 1.2,
-    child: Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: ListenableBuilder(
-          listenable: widget.store,
-          builder: (context, _) => switch (_tab) {
-            HomeTab.play => PlayTab(
-              store: widget.store,
-              onPlay: widget.onPlay,
-              onFriend: widget.onFriend,
-              onClub: () => _open(HomeTab.club),
+    child: Stage(
+      key: _stage,
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Stage(
+                key: _tabStage,
+                child: ListenableBuilder(
+                  listenable: widget.store,
+                  builder: (context, _) => switch (_tab) {
+                    HomeTab.play => PlayTab(
+                      store: widget.store,
+                      onPlay: () => _away(widget.onPlay),
+                      onPractice: () => _away(widget.onPractice),
+                      onFriend: switch (widget.onFriend) {
+                        null => null,
+                        final onFriend => () => _away(onFriend),
+                      },
+                      onClub: () => _open(HomeTab.club),
+                      onSettings: () => _away(widget.onSettings),
+                    ),
+                    HomeTab.club => ClubTab(store: widget.store),
+                    HomeTab.matches => MatchesTab(store: widget.store),
+                    HomeTab.rules => const RulesTab(),
+                  },
+                ),
+              ),
             ),
-            HomeTab.club => ClubTab(store: widget.store),
-            HomeTab.matches => MatchesTab(store: widget.store),
-            HomeTab.rules => RulesTab(onTutorial: widget.onTutorial),
-          },
+          ],
+        ),
+        bottomNavigationBar: StageSlide(
+          from: AxisDirection.down,
+          child: _bar(context),
         ),
       ),
-      bottomNavigationBar: _bar(context),
     ),
   );
 
-  Widget _bar(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      color: FbdColors.raised,
-      border: Border(top: BorderSide(color: FbdColors.ink, width: 2)),
-    ),
+  /// An ink bar; the open tab's icon grows out of it.
+  Widget _bar(BuildContext context) => ColoredBox(
+    color: FbdColors.ink,
     child: SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: SizedBox(
+        height: 60,
         child: Row(
           children: [
-            for (final tab in HomeTab.values) Expanded(child: _item(tab)),
+            for (final tab in HomeTab.values)
+              Expanded(child: _item(context, tab)),
           ],
         ),
       ),
     ),
   );
 
-  Widget _item(HomeTab tab) {
-    final isActive = tab == _tab;
-    final color = isActive ? FbdColors.paper : FbdColors.textSecondary;
+  Widget _item(BuildContext context, HomeTab tab) {
+    final isActive = tab == _chosen;
+    final label = switch (tab) {
+      HomeTab.play => context.text.tabPlay,
+      HomeTab.club => context.text.tabClub,
+      HomeTab.matches => context.text.tabMatches,
+      HomeTab.rules => context.text.tabRules,
+    };
     return Semantics(
       button: true,
       selected: isActive,
-      child: Material(
-        color: isActive ? FbdColors.ink : FbdColors.raised,
-        child: InkWell(
-          onTap: () => _open(tab),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 4,
-              children: [
-                FbdIcon(tab.name, color: color),
-                Text(
-                  tab.label.toUpperCase(),
-                  style: FbdText.labelS.copyWith(color: color),
-                ),
-              ],
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _open(tab),
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutBack,
+              top: isActive ? -20 : 10,
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                scale: isActive ? 1 : .6,
+                child: isActive
+                    ? Halo(
+                        color: FbdColors.ink,
+                        width: 6,
+                        edge: 0,
+                        child: FbdIcon(
+                          tab.name,
+                          size: 40,
+                          color: FbdColors.paper,
+                        ),
+                      )
+                    : FbdIcon(
+                        tab.name,
+                        size: 40,
+                        color: FbdColors.disabledText,
+                      ),
+              ),
             ),
-          ),
+            Positioned(
+              bottom: 6,
+              child: Text(
+                label,
+                style: FbdText.labelS.copyWith(
+                  color: isActive ? FbdColors.paper : FbdColors.disabledText,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

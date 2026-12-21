@@ -24,6 +24,10 @@ class TableLayout {
   static const _fanRadius = 158.0;
   static const _fanStep = 17 * pi / 180;
 
+  /// As wide as six cards, so the club's coins stay free; more cards lie closer
+  /// together.
+  static const _fanWidth = 5 * _fanStep;
+
   /// From the crest to the furthest card corner, which lies a little beyond
   /// the radius.
   static final _fanHeight =
@@ -32,10 +36,10 @@ class TableLayout {
 
   /// How many face-down cards show under the open one.
   static const deckDepth = 4;
-  static const deckOffset = Offset(6, 5);
+  static const deckOffset = Offset(4, 3);
 
   /// How far the card leans towards the side that would get it.
-  static const lean = 12.0;
+  static const lean = 8.0;
 
   /// Width and height of the large card as it is designed.
   static const cardSize = Size(353, 283);
@@ -79,7 +83,8 @@ class TableLayout {
   /// The place of card [index] in a fan of [count] cards. The fan is always
   /// centred on the crest; a fractional [count] is a fan that is opening.
   FanPlace fan(Side side, int index, double count) {
-    final turn = (index - (count - 1) / 2) * _fanStep;
+    final step = min(_fanStep, _fanWidth / max(1, count - 1));
+    final turn = (index - (count - 1) / 2) * step;
     final pivot =
         crest(side).center - Offset(0, _opens(side) * _pivotBehindCrest);
     final reach = _fanRadius - SquadCard.size.height / 2;

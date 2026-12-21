@@ -89,7 +89,7 @@ class AuctionState {
     },
   );
 
-  /// All 12 cards in draft order. The UI must only show [card].
+  /// All cards in draft order. The UI must only show [card].
   final List<PlayerCard> pool;
   final int cardIndex;
   final Side opener;
@@ -102,6 +102,9 @@ class AuctionState {
   final Side? leader;
   final int bid;
   final Set<Side> passed;
+
+  /// Players each club ends up with, substitutes included.
+  int get squadSize => pool.length ~/ 2;
 
   PlayerCard get card => pool[cardIndex];
 

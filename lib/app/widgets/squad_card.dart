@@ -16,6 +16,7 @@ class SquadCard extends StatelessWidget {
     super.key,
     this.kit = Kit.unsigned,
     this.infoAtBottom = false,
+    this.tired,
   });
 
   static const size = Size(62, 106);
@@ -25,10 +26,17 @@ class SquadCard extends StatelessWidget {
   final Kit kit;
   final bool infoAtBottom;
 
+  /// Points lost to tiredness, with a bar for the strength that is left; null
+  /// before anyone has played.
+  final double? tired;
+
+  int get _overall => card.overall - (tired ?? 0).round();
+
   @override
   Widget build(BuildContext context) => _SmallCard(
-    semanticsLabel: '${card.name}, ${card.position.label}, ${card.overall}',
-    overall: card.overall,
+    semanticsLabel: '${card.name}, ${card.position.label}, $_overall',
+    overall: _overall,
+    tired: tired,
     position: card.position.label,
     color: card.tier.color,
     portrait: PlayerPortrait(card, kit: kit, width: 66),
@@ -61,6 +69,7 @@ class _SmallCard extends StatelessWidget {
     required this.color,
     required this.portrait,
     required this.infoAtBottom,
+    this.tired,
   });
 
   final String semanticsLabel;
@@ -69,10 +78,15 @@ class _SmallCard extends StatelessWidget {
   final Color color;
   final Widget portrait;
   final bool infoAtBottom;
+  final double? tired;
 
   @override
   Widget build(BuildContext context) {
-    final children = [_info(), Expanded(child: _portrait())];
+    final children = [
+      _info(),
+      Expanded(child: _portrait()),
+      if (tired case final tired?) _strength(tired),
+    ];
     return Semantics(
       label: semanticsLabel,
       excludeSemantics: true,
@@ -116,6 +130,27 @@ class _SmallCard extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+
+  /// Points after which nothing is left (see tiredPoints).
+  static const _allStrength = 20;
+
+  Widget _strength(double tired) => Container(
+    height: 12,
+    padding: const EdgeInsets.all(3),
+    color: FbdColors.ink,
+    alignment: Alignment.centerLeft,
+    child: FractionallySizedBox(
+      widthFactor: (1 - tired / _allStrength).clamp(0, 1),
+      child: ColoredBox(
+        color: tired > 10
+            ? FbdColors.accent
+            : tired > 0
+            ? FbdColors.coinLight
+            : FbdColors.paper,
+        child: const SizedBox.expand(),
+      ),
     ),
   );
 

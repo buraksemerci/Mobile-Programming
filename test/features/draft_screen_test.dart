@@ -3,13 +3,14 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:football_blind_draft/app/theme.dart';
 import 'package:football_blind_draft/app/widgets/club_crest.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
 import 'package:football_blind_draft/core/models/club.dart';
 import 'package:football_blind_draft/core/models/side.dart';
 import 'package:football_blind_draft/features/draft/draft_screen.dart';
 import 'package:football_blind_draft/services/bot_match_room.dart';
+
+import '../test_app.dart';
 
 final _kbs = Club(
   name: 'Kuzey Boğaz SK',
@@ -32,9 +33,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
-      MaterialApp(
-        theme: buildTheme(),
-        home: DraftScreen(
+      testApp(
+        DraftScreen(
           onFinished: () => isFinished = true,
           room: room = BotMatchRoom(
             players: players,
@@ -55,8 +55,8 @@ void main() {
   ]) {
     testWidgets('a whole draft against the bot on a $name', (tester) async {
       await openDraft(tester, size, 3);
-      expect(find.text('1 / 12'), findsOneWidget);
-      final counter = tester.getRect(find.text('1 / 12'));
+      expect(find.text('1 / 16'), findsOneWidget);
+      final counter = tester.getRect(find.text('1 / 16'));
       for (final crest in find.byType(ClubCrest).evaluate()) {
         final rect = tester.getRect(find.byWidget(crest.widget));
         expect(rect.overlaps(counter), isFalse);
@@ -72,7 +72,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(isFinished, isTrue);
-      expect(room.state.value.squad(Side.home), hasLength(6));
+      expect(room.state.value.squad(Side.home), hasLength(8));
       await tester.pumpWidget(const SizedBox());
       room.dispose();
     });
@@ -80,7 +80,7 @@ void main() {
 
   testWidgets('custom bid is chosen in the button row', (tester) async {
     await openDraft(tester, const Size(402, 874), 3);
-    final bid = find.textContaining(RegExp(r'^Bid \d+$'));
+    final bid = find.textContaining(RegExp(r'^BID \d+$'));
     for (var i = 0; i < 100 && bid.evaluate().isEmpty; i++) {
       await tester.tap(find.text('…'), warnIfMissed: false);
       await tester.pump(const Duration(milliseconds: 100));
@@ -88,7 +88,7 @@ void main() {
     final before = int.parse(tester.widget<Text>(bid).data!.substring(4));
     await tester.tap(find.text('+'));
     await tester.pump();
-    expect(find.text('Bid ${before + 1}'), findsOneWidget);
+    expect(find.text('BID ${before + 1}'), findsOneWidget);
     await tester.tap(bid);
     await tester.pump();
     expect(bid, findsNothing);
@@ -99,7 +99,7 @@ void main() {
   });
 
   for (final canLeave in [true, false]) {
-    testWidgets('the draft can be left: $canLeave', (tester) async {
+    testWidgets('the back button leaves the draft: $canLeave', (tester) async {
       final room = _Room(
         players: players,
         clubs: {Side.home: _kbs, Side.away: _yld},
@@ -109,11 +109,7 @@ void main() {
       );
       final navigator = GlobalKey<NavigatorState>();
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildTheme(),
-          navigatorKey: navigator,
-          home: const SizedBox(),
-        ),
+        testApp(const SizedBox(), navigatorKey: navigator),
       );
       navigator.currentState!.push(
         MaterialPageRoute<void>(
@@ -122,9 +118,9 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      final close = find.byTooltip('Leave');
-      expect(close, canLeave ? findsOneWidget : findsNothing);
-      // The system back button follows the same rule.
+      // No close button on the table; the system back button still leaves a
+      // match that may be left.
+      expect(find.byTooltip('Leave'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));

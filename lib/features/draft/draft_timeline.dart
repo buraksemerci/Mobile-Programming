@@ -13,8 +13,8 @@ class DraftTimeline {
   static const flipMs = 420;
   static const coinsMs = 420;
   static const stampMs = 260;
-  static const flightStartMs = 1000;
-  static const flightMs = 600;
+  static const flightStartMs = 700;
+  static const flightMs = 550;
 
   final AuctionState state;
 

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/text.dart';
+import '../../app/haptics.dart';
+import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_button.dart';
+import '../../app/widgets/halo.dart';
+import '../../app/widgets/paper_scaffold.dart';
 import '../../core/models/club.dart';
 
 /// S1 · found a club, or change it later: a name, a short code and one of the
@@ -46,8 +51,18 @@ class _ClubScreenState extends State<ClubScreen> {
     if (!_isCodeOwn) _code.text = suggestCode(_cleanName);
   });
 
+  final _stage = GlobalKey<StageState>();
+
+  /// The screen clears before it closes.
+  Future<void> _save() async {
+    final club = _club;
+    await _stage.currentState?.leave();
+    if (mounted) widget.onSaved(club);
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PaperScaffold(
+    stageKey: _stage,
     body: SafeArea(
       minimum: const EdgeInsets.only(bottom: 16),
       child: MediaQuery.withClampedTextScaling(
@@ -61,55 +76,82 @@ class _ClubScreenState extends State<ClubScreen> {
                 child: ListView(
                   padding: const EdgeInsets.symmetric(vertical: 20),
                   children: [
-                    Text(
-                      'YOUR CLUB',
-                      style: FbdText.titleL.copyWith(color: FbdColors.ink),
+                    StageSlide(
+                      from: AxisDirection.up,
+                      child: InkTitle(context.text.yourClub),
                     ),
                     const SizedBox(height: 20),
-                    SizedBox(height: 168, child: ClubCrest(_club)),
-                    const SizedBox(height: 24),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 10,
-                      children: [
-                        Expanded(
-                          child: _field(
-                            _name,
-                            'Name',
-                            maxLength: Club.maxNameLength,
-                            onChanged: _onName,
+                    StageSlide(
+                      from: AxisDirection.up,
+                      delay: .05,
+                      child: Center(
+                        child: Halo(
+                          color: FbdColors.ink,
+                          width: 7,
+                          edge: 3,
+                          child: SizedBox(
+                            height: 168,
+                            width: 168 * ClubCrest.aspectRatio,
+                            child: ClubCrest(_club, hasEdge: true),
                           ),
                         ),
-                        SizedBox(
-                          width: 96,
-                          child: _field(
-                            _code,
-                            'Code',
-                            maxLength: Club.maxCodeLength,
-                            isCode: true,
-                            onChanged: (code) =>
-                                setState(() => _isCodeOwn = code.isNotEmpty),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                     const SizedBox(height: 24),
-                    GridView.count(
-                      crossAxisCount: 3,
-                      mainAxisSpacing: 10,
-                      crossAxisSpacing: 10,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        for (final crest in starterCrests) _option(crest),
-                      ],
+                    StageSlide(
+                      from: AxisDirection.left,
+                      delay: .1,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 10,
+                        children: [
+                          Expanded(
+                            child: _field(
+                              _name,
+                              context.text.clubName,
+                              maxLength: Club.maxNameLength,
+                              onChanged: _onName,
+                            ),
+                          ),
+                          SizedBox(
+                            width: 96,
+                            child: _field(
+                              _code,
+                              context.text.clubCode,
+                              maxLength: Club.maxCodeLength,
+                              isCode: true,
+                              onChanged: (code) =>
+                                  setState(() => _isCodeOwn = code.isNotEmpty),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    StageSlide(
+                      from: AxisDirection.right,
+                      delay: .15,
+                      child: GridView.count(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          for (final crest in starterCrests) _option(crest),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              FbdButton(
-                'Save club',
-                onPressed: _isValid ? () => widget.onSaved(_club) : null,
+              StageSlide(
+                from: AxisDirection.down,
+                delay: .2,
+                child: FbdButton(
+                  context.text.saveClub,
+                  onPressed: _isValid ? _save : null,
+                ),
               ),
             ],
           ),
@@ -125,9 +167,10 @@ class _ClubScreenState extends State<ClubScreen> {
     required ValueChanged<String> onChanged,
     bool isCode = false,
   }) {
-    OutlineInputBorder border(double width) => OutlineInputBorder(
+    // One colour: an ink field, the frame its own ink.
+    OutlineInputBorder border(double width) => const OutlineInputBorder(
       borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(color: FbdColors.ink, width: width),
+      borderSide: BorderSide(color: FbdColors.ink, width: 0),
     );
     return TextField(
       controller: controller,
@@ -142,12 +185,18 @@ class _ClubScreenState extends State<ClubScreen> {
         LengthLimitingTextInputFormatter(maxLength),
         if (isCode) const _CodeFormatter(),
       ],
-      style: FbdText.bodyM.copyWith(color: FbdColors.ink),
+      style: outlined(
+        FbdText.titleM.copyWith(fontSize: 20, color: FbdColors.paper),
+        width: 5,
+      ),
+      cursorColor: FbdColors.accent,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: FbdText.bodyM.copyWith(color: FbdColors.textSecondary),
+        labelStyle: FbdText.bodyM.copyWith(color: FbdColors.disabledText),
+        floatingLabelStyle: FbdText.labelM.copyWith(color: FbdColors.paper),
+        counterStyle: FbdText.labelS.copyWith(color: FbdColors.textSecondary),
         filled: true,
-        fillColor: FbdColors.raised,
+        fillColor: FbdColors.ink,
         enabledBorder: border(2),
         focusedBorder: border(3),
       ),
@@ -163,18 +212,14 @@ class _ClubScreenState extends State<ClubScreen> {
       excludeSemantics: true,
       child: GestureDetector(
         onTap: () {
-          HapticFeedback.selectionClick();
+          Haptics.select();
           setState(() => _crest = crest);
         },
-        child: Container(
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: isSelected ? FbdColors.sunken : FbdColors.raised,
-            border: Border.all(
-              color: isSelected ? FbdColors.accent : FbdColors.ink,
-              width: isSelected ? 4 : 2,
-            ),
-          ),
+          // The chosen one is an ink tile; the others plain paper.
+          color: isSelected ? FbdColors.ink : FbdColors.sunken,
           child: ClubCrest(
             Club(name: _cleanName, code: _code.text, crest: crest),
           ),

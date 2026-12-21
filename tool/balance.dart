@@ -10,8 +10,8 @@ import 'package:football_blind_draft/core/draft/auction_state.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
 import 'package:football_blind_draft/core/models/player_card.dart';
 import 'package:football_blind_draft/core/models/side.dart';
-import 'package:football_blind_draft/core/models/tactic.dart';
-import 'package:football_blind_draft/core/sim/match_simulator.dart';
+import 'package:football_blind_draft/core/sim/match_result.dart';
+import 'package:football_blind_draft/core/sim/match_run.dart';
 import 'package:football_blind_draft/core/sim/team_score.dart';
 
 /// The next bid, or null to let the card go.
@@ -41,8 +41,8 @@ Bidder _bargain(Side side, Random random) =>
 /// Spends on cards that are better than what usually comes, and spreads the
 /// coins over the good cards that may still come.
 Bidder _sharp(Side side, Random random) => _upTo(side, (state) {
-  const usual = 77.0;
-  final places = AuctionEngine.squadSize - state.squad(side).length;
+  const usual = 78.0;
+  final places = state.squadSize - state.squad(side).length;
   final gain = state.card.overall - usual;
   if (gain <= 0) return 0;
   final left = state.pool.length - state.cardIndex;
@@ -99,7 +99,64 @@ AuctionState playDraft(
   return state;
 }
 
+/// Both choose their best team before the match and, if they are [awake],
+/// again at half time.
+MatchResult _play(
+  AuctionState state,
+  int seed, {
+  Set<Side> awake = const {Side.home, Side.away},
+}) {
+  final before = {
+    for (final side in Side.values) side: bestPlan(state.squad(side)),
+  };
+  final run = MatchRun(before, seed);
+  final first = run.firstHalf();
+  return run.secondHalf({
+    for (final side in Side.values)
+      side: awake.contains(side)
+          ? bestPlan(
+              state.squad(side),
+              tired: {
+                for (final card in state.squad(side))
+                  card: tiredPoints(first.strength[card.id] ?? 1),
+              },
+            )
+          : before[side]!,
+  });
+}
+
+/// What changing the team at half time is worth between two equal bidders.
+void _halfTime() {
+  final players = parsePlayers(
+    File('assets/data/players.json').readAsStringSync(),
+  );
+  const drafts = 3000;
+  var points = 0.0;
+  var changes = 0;
+  for (var i = 0; i < drafts; i++) {
+    final random = Random(i * 7919 + 1);
+    final state = playDraft(generatePool(players, i), Side.values[i % 2], {
+      for (final side in Side.values) side: styles['bot']!(side, random),
+    });
+    final me = Side.values[i ~/ 2 % 2];
+    final result = _play(state, i, awake: {me});
+    changes += result.events
+        .where((e) => e.type == MatchEventType.substitution)
+        .length;
+    points += result.winner == me
+        ? 1
+        : result.winner == null
+        ? 0.5
+        : 0;
+  }
+  stdout.writeln(
+    'degistiren %${(100 * points / drafts).toStringAsFixed(1)}, '
+    '${(changes / drafts).toStringAsFixed(2)} degisiklik',
+  );
+}
+
 void main(List<String> args) {
+  if (args.firstOrNull == 'devre') return _halfTime();
   final drafts = args.isEmpty ? 2000 : int.parse(args.first);
   final players = parsePlayers(
     File('assets/data/players.json').readAsStringSync(),
@@ -111,11 +168,11 @@ void main(List<String> args) {
           for (final (i, a) in names.indexed)
             for (final b in names.skip(i)) [a, b],
         ];
-  // wins of the first, its lead in average overall, coins spent by both, and
+  // points of the first (a draw is half a win), its lead in average overall, coins spent by both, and
   // its cards that cost nothing
   for (final [a, b] in pairs) {
     {
-      var wins = 0, spentA = 0, spentB = 0, free = 0;
+      var wins = 0, draws = 0, spentA = 0, spentB = 0, free = 0;
       var gap = 0.0;
       for (var i = 0; i < drafts; i++) {
         final random = Random(i * 7919 + 1);
@@ -127,30 +184,22 @@ void main(List<String> args) {
           {me: styles[a]!(me, random), me.other: styles[b]!(me.other, random)},
         );
         double average(Side side) =>
-            state.squad(side).fold(0, (sum, c) => sum + c.overall) / 6;
+            state.squad(side).fold(0, (sum, c) => sum + c.overall) /
+            state.squadSize;
         gap += average(me) - average(me.other);
         spentA += AuctionEngine.startCoins - state.coins[me]!;
         spentB += AuctionEngine.startCoins - state.coins[me.other]!;
         free += state.picks
             .where((p) => p.side == me && p.price == 0 && !p.auto)
             .length;
-        final plans = {
-          for (final side in Side.values)
-            side: bestPlan(
-              state.squad(side),
-              tactic: Tactic.values[random.nextInt(3)],
-            ),
-        };
-        final result = const MatchSimulator().simulate(
-          plans[Side.home]!,
-          plans[Side.away]!,
-          i,
-        );
+        final result = _play(state, i);
         if (result.winner == me) wins++;
+        if (result.winner == null) draws++;
       }
       stdout.writeln(
         '$a vs $b'.padRight(22) +
-            '%${(100 * wins / drafts).toStringAsFixed(1)}'.padRight(11) +
+            '%${(100 * (wins + draws / 2) / drafts).toStringAsFixed(1)}'
+                .padRight(11) +
             (gap / drafts).toStringAsFixed(2).padRight(13) +
             '${(spentA / drafts).toStringAsFixed(1)} / '
                     '${(spentB / drafts).toStringAsFixed(1)}'

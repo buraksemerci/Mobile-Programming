@@ -1,7 +1,9 @@
 import 'dart:math';
+import 'dart:ui' show Tangent;
 
 import 'package:flutter/material.dart';
 
+import '../../app/text.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/fbd_button.dart';
 import 'draft_view_model.dart';
@@ -143,65 +145,124 @@ class _CardBackPainter extends CustomPainter {
   bool shouldRepaint(_CardBackPainter oldDelegate) => false;
 }
 
-/// The countdown as a frame around the card. It runs out clockwise from the
-/// top and has the colour of the side that would get the card.
+/// A watch bezel round the open card. Its arrow is part of the frame and
+/// points at the crest of the side that would get the card. The time left runs
+/// out from beside the arrow round the card back to its other side, with one
+/// notch for every second.
 class TimerFrame extends CustomPainter {
   const TimerFrame({
     required this.share,
+    required this.seconds,
     required this.color,
-    required this.glow,
+    required this.arrowAt,
   });
 
-  static const thickness = 7.0;
+  static const thickness = 9.0;
 
+  /// Share of the window that is left, 0 to 1.
   final double share;
+
+  /// Length of the window: one notch each.
+  final int seconds;
   final Color color;
 
-  /// 0 to 1, the strength of the pulse.
-  final double glow;
+  /// Place of the arrow round the frame, clockwise from the top middle.
+  final double arrowAt;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final frame = (Offset.zero & size).inflate(thickness / 2);
-    canvas.drawRect(
-      frame,
-      Paint()
-        ..color = color.withValues(alpha: 0.2 + 0.5 * glow)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness + 10 * glow
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 4 + 10 * glow),
-    );
-    canvas.drawRect(
-      frame,
-      Paint()
-        ..color = FbdColors.raised
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = thickness,
-    );
-    if (share <= 0) return;
-    final path = Path()
-      ..moveTo(frame.center.dx, frame.top)
-      ..lineTo(frame.left, frame.top)
-      ..lineTo(frame.left, frame.bottom)
-      ..lineTo(frame.right, frame.bottom)
-      ..lineTo(frame.right, frame.top)
+    final frame = (Offset.zero & size).inflate(thickness / 2 + 1);
+    final r = frame;
+    final ring = Path()
+      ..moveTo(r.center.dx, r.top)
+      ..lineTo(r.right, r.top)
+      ..lineTo(r.right, r.bottom)
+      ..lineTo(r.left, r.bottom)
+      ..lineTo(r.left, r.top)
       ..close();
-    final metric = path.computeMetrics().single;
-    canvas.drawPath(
-      metric.extractPath(0, metric.length * share),
-      Paint()
+    final metric = ring.computeMetrics().single;
+    final length = metric.length;
+    // Square corners: the direction is read a little before and after the
+    // point, so the arrow turns smoothly while it rounds a corner.
+    Tangent at(double share) {
+      Offset point(double offset) =>
+          metric.getTangentForOffset(offset % length)!.position;
+      final here = length * (share % 1);
+      final ahead = point(here + 10) - point(here - 10);
+      return Tangent(point(here), ahead / ahead.distance);
+    }
+
+    canvas
+      ..drawPath(
+        ring,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = thickness + 4,
+      )
+      ..drawPath(
+        ring,
+        Paint()
+          ..color = FbdColors.raised
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = thickness,
+      );
+    // What is left lies just behind the arrow and ends at it.
+    if (share > 0) {
+      final start = arrowAt + (1 - share);
+      final left = Paint()
         ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.square
-        ..strokeWidth = thickness,
-    );
+        ..strokeWidth = thickness;
+      final from = length * (start % 1), to = from + length * share;
+      canvas.drawPath(metric.extractPath(from, min(to, length)), left);
+      if (to > length)
+        canvas.drawPath(metric.extractPath(0, to - length), left);
+    }
+    // Quiet notches inside the band, one for every second.
+    final notch = Paint()..strokeWidth = 1.5;
+    for (var i = 1; i < seconds; i++) {
+      final place = i / seconds;
+      final t = at(arrowAt + place);
+      final normal = Offset(-t.vector.dy, t.vector.dx);
+      notch.color = FbdColors.ink.withValues(
+        alpha: place >= 1 - share ? .35 : .15,
+      );
+      canvas.drawLine(
+        t.position - normal * (thickness / 2 - 1.5),
+        t.position + normal * (thickness / 2 - 1.5),
+        notch,
+      );
+    }
+    // A real arrow, shaft and head, that grows out of the band.
+    final t = at(arrowAt);
+    final out = -Offset(-t.vector.dy, t.vector.dx);
+    final side = t.vector;
+    Offset p(double across, double up) => t.position + side * across + out * up;
+    const shaft = 5.5, head = 15.0, neck = thickness / 2 + 11, tip = neck + 16;
+    final arrow = Path()
+      ..moveTo(p(-shaft, -thickness / 2).dx, p(-shaft, -thickness / 2).dy)
+      ..lineTo(p(-shaft, neck).dx, p(-shaft, neck).dy)
+      ..lineTo(p(-head, neck).dx, p(-head, neck).dy)
+      ..lineTo(p(0, tip).dx, p(0, tip).dy)
+      ..lineTo(p(head, neck).dx, p(head, neck).dy)
+      ..lineTo(p(shaft, neck).dx, p(shaft, neck).dy)
+      ..lineTo(p(shaft, -thickness / 2).dx, p(shaft, -thickness / 2).dy)
+      ..close();
+    canvas
+      ..drawPath(
+        arrow,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..strokeJoin = StrokeJoin.miter,
+      )
+      ..drawPath(arrow, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(TimerFrame oldDelegate) =>
-      oldDelegate.share != share ||
-      oldDelegate.color != color ||
-      oldDelegate.glow != glow;
+  bool shouldRepaint(TimerFrame oldDelegate) => true;
 }
 
 /// Stamped over a sold card.
@@ -223,7 +284,7 @@ class SoldStamp extends StatelessWidget {
       children: [
         if (price > 0) const Coin(size: 36),
         Text(
-          price == 0 ? 'FREE' : '$price',
+          price == 0 ? context.text.free : '$price',
           style: FbdText.rating.copyWith(fontSize: 52, color: FbdColors.accent),
         ),
       ],
@@ -306,7 +367,7 @@ class _BidBarState extends State<BidBar> {
       _step('−', amount > lowest ? amount - 1 : null),
       Expanded(
         child: FbdButton(
-          'Bid $amount',
+          context.text.bid(amount),
           onPressed: viewModel.canBid(amount) ? () => _bid(amount) : null,
         ),
       ),
@@ -315,7 +376,7 @@ class _BidBarState extends State<BidBar> {
         width: 56,
         child: FbdButton(
           '✕',
-          semanticsLabel: 'Close',
+          semanticsLabel: context.text.close,
           style: FbdButtonStyle.tertiary,
           onPressed: () => setState(() => _pickerCard = null),
         ),

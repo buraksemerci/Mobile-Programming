@@ -2,11 +2,13 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/text.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/player_card_view.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/squad_card.dart';
+import '../../app/widgets/table_view.dart';
 import '../../core/draft/auction_state.dart';
 import '../../core/models/club.dart';
 import '../../core/models/player_card.dart';
@@ -29,56 +31,31 @@ double ownerPulse(DraftViewModel viewModel, {required bool isStill}) {
 Color sideColor(DraftViewModel viewModel, Side side) =>
     side == viewModel.me ? FbdColors.ink : FbdColors.accent;
 
-/// Tints the half of the table that belongs to the side in the lead.
-class TableGlow extends StatelessWidget {
-  const TableGlow(this.viewModel, {super.key});
-
-  final DraftViewModel viewModel;
-
-  @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      for (final side in Side.values)
-        _half(side, isStill: MediaQuery.disableAnimationsOf(context)),
-    ],
-  );
-
-  // Each half fades by itself, so the two colours never mix.
-  Widget _half(Side side, {required bool isStill}) {
-    final isMine = side == viewModel.me;
-    // Nobody has paid yet: hint at the owner, do not shout.
-    final strength = viewModel.isFinished || viewModel.owner != side
-        ? 0.0
-        : viewModel.state.leader == null
-        ? 0.10
-        : 0.26 + 0.20 * ownerPulse(viewModel, isStill: isStill);
-    final color = isMine ? FbdColors.glowMine : FbdColors.accent;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: isMine ? Alignment.bottomCenter : Alignment.topCenter,
-          end: isMine ? Alignment.topCenter : Alignment.bottomCenter,
-          stops: const [0, 0.35, 0.6],
-          colors: [
-            color.withValues(alpha: strength),
-            color.withValues(alpha: strength),
-            color.withValues(alpha: 0),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// Both squads, the deck, the open card and everything that flies between
 /// them. Rebuilt every frame from [DraftViewModel.timeline].
 class DraftTable extends StatefulWidget {
-  const DraftTable({super.key, required this.viewModel, required this.layout});
+  const DraftTable({
+    super.key,
+    required this.viewModel,
+    required this.layout,
+    this.finishMs = 0,
+    this.enter = 1,
+  });
+
+  /// When the banner comes in and goes out, and the table clears for the
+  /// coach, in milliseconds after the last card.
+  static const bannerInMs = 450.0, bannerOutMs = 1900.0;
+  static const leaveMs = 2150.0, leaveLength = 700.0;
 
   final DraftViewModel viewModel;
   final TableLayout layout;
+
+  /// Time since every card was sold.
+  final double finishMs;
+
+  /// 0 to 1 while the table is laid: the cards are thrown on it from every
+  /// side, the clubs' rows slide in.
+  final double enter;
 
   @override
   State<DraftTable> createState() => _DraftTableState();
@@ -137,7 +114,7 @@ class _DraftTableState extends State<DraftTable> {
       children: [
         for (final side in Side.values) ..._zone(side, timeline),
         if (_viewModel.isFinished)
-          Positioned.fromRect(rect: _layout.middle, child: _result())
+          ..._banner()
         else ...[
           ..._deck(timeline),
           _openCard(timeline),
@@ -162,9 +139,41 @@ class _DraftTableState extends State<DraftTable> {
             isStill: MediaQuery.disableAnimationsOf(context),
           )
         : 0.0;
+    // Once the draft is over the opponent goes back up and my crest down;
+    // my cards stay for the coach.
+    final away = _viewModel.isFinished
+        ? Curves.easeInCubic.transform(
+            ((widget.finishMs - DraftTable.leaveMs) / DraftTable.leaveLength)
+                .clamp(0.0, 1.0),
+          )
+        : 0.0;
+    final mine = side == _viewModel.me;
+    // Past the edges of the phone's screen, not just of the table.
+    final screen = TableScreen.of(context);
+    final shift = Offset(
+      0,
+      mine
+          ? (screen.bottom - _layout.clubInfo(side).top + 20) * away
+          : (screen.top - _layout.middle.top - 60) * away,
+    );
+    Widget moved(Widget child) =>
+        away == 0 ? child : Transform.translate(offset: shift, child: child);
     return [
       Positioned.fromRect(
-        rect: _layout.clubInfo(side),
+        rect: _layout
+            .clubInfo(side)
+            .shift(
+              shift +
+                  Offset(
+                    (mine ? 1 : -1) *
+                        _layout.size.width *
+                        (1 -
+                            Curves.easeOutCubic.transform(
+                              ((widget.enter - .25) / .5).clamp(0.0, 1.0),
+                            )),
+                    0,
+                  ),
+            ),
         child: ClubInfo(
           club: _clubOf(side).code,
           coins: _state.coins[side]!,
@@ -172,9 +181,12 @@ class _DraftTableState extends State<DraftTable> {
         ),
       ),
       for (final (i, card) in squad.indexed)
-        _inFan(_layout.fan(side, i, fanCount), _smallCard(card, side)),
+        _inFan(
+          _layout.fan(side, i, fanCount),
+          mine ? _smallCard(card, side) : moved(_smallCard(card, side)),
+        ),
       Positioned.fromRect(
-        rect: _layout.crest(side),
+        rect: _layout.crest(side).shift(shift),
         child: Transform.scale(
           scale: 1 + 0.1 * beat,
           child: ClubCrest(_clubOf(side), hasEdge: true),
@@ -213,11 +225,46 @@ class _DraftTableState extends State<DraftTable> {
     final left = _state.pool.length - _state.cardIndex - 1 - dealt;
     return [
       for (var i = min(left, TableLayout.deckDepth); i > 0; i--)
-        Positioned.fromRect(
-          rect: _layout.card.shift(TableLayout.deckOffset * i.toDouble()),
-          child: const CardBack(),
-        ),
+        _deckCard(_state.cardIndex + i, i),
     ];
+  }
+
+  /// A face-down card as if it had been dropped on the table: turned a few
+  /// degrees and pushed a little, the same on both phones.
+  Widget _deckCard(int card, int depth) {
+    final turn = ((card * 37) % 19 - 9) * pi / 180;
+    final push = Offset(
+      ((card * 53) % 13 - 6).toDouble(),
+      ((card * 29) % 11 - 5).toDouble(),
+    );
+    return Positioned.fromRect(
+      rect: _layout.card.shift(
+        TableLayout.deckOffset * depth.toDouble() + push,
+      ),
+      child: _thrown(
+        depth,
+        Transform.rotate(angle: turn, child: const CardBack()),
+      ),
+    );
+  }
+
+  /// [child], card [order] of the deck (0 the open one), on its way in from
+  /// off the table, turning as if thrown.
+  Widget _thrown(int order, Widget child) {
+    final p = Curves.easeOutCubic.transform(
+      ((widget.enter - order * .09) / .55).clamp(0.0, 1.0),
+    );
+    if (p == 1) return child;
+    const sides = [2.6, -.5, 1.2, -2.2, .3];
+    final a = sides[order % sides.length];
+    final far = _layout.size.longestSide;
+    return Transform.translate(
+      offset: Offset(cos(a), sin(a)) * far * (1 - p),
+      child: Transform.rotate(
+        angle: (order.isEven ? 1.6 : -1.9) * (1 - p),
+        child: child,
+      ),
+    );
   }
 
   Widget _openCard(DraftTimeline timeline) {
@@ -256,32 +303,36 @@ class _DraftTableState extends State<DraftTable> {
       rect: _layout.card.shift(
         _state.leader == null ? Offset.zero : _layout.leanTo(owner),
       ),
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.identity()
-          ..setEntry(3, 2, 0.001)
-          ..translateByDouble(shake, 0, 0, 1)
-          ..rotateZ(shake * 0.003)
-          ..rotateY(isFaceDown ? angle - pi : angle),
-        child: isFaceDown
-            ? const CardBack()
-            : CustomPaint(
-                painter: TimerFrame(
-                  share: _viewModel.remainingShare,
-                  color: sideColor(_viewModel, owner),
-                  glow: _state.leader == null
-                      ? 0
-                      : ownerPulse(_viewModel, isStill: isStill),
+      child: _thrown(
+        0,
+        Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.001)
+            ..translateByDouble(shake, 0, 0, 1)
+            ..rotateZ(shake * 0.003)
+            ..rotateY(isFaceDown ? angle - pi : angle),
+          child: isFaceDown
+              ? const CardBack()
+              : CustomPaint(
+                  painter: TimerFrame(
+                    share: _viewModel.remainingShare,
+                    seconds: _viewModel.windowSeconds,
+                    color: sideColor(_viewModel, owner),
+                    arrowAt: isStill
+                        ? (owner == _viewModel.me ? .5 : 0)
+                        : _viewModel.arrowAt,
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    fit: StackFit.expand,
+                    children: [
+                      _largeCard(_state.card, pick?.side),
+                      if (pick != null) _stamp(timeline, isStill: isStill),
+                    ],
+                  ),
                 ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  fit: StackFit.expand,
-                  children: [
-                    _largeCard(_state.card, pick?.side),
-                    if (pick != null) _stamp(timeline, isStill: isStill),
-                  ],
-                ),
-              ),
+        ),
       ),
     );
   }
@@ -404,25 +455,84 @@ class _DraftTableState extends State<DraftTable> {
     ];
   }
 
-  Widget _result() {
+  /// The words slide in from the right and out to the left. Each average
+  /// grows out of its crest to sit by the words, and goes back into it.
+  List<Widget> _banner() {
+    final t = widget.finishMs;
+    double part(double from, double length, Curve curve) =>
+        curve.transform(((t - from) / length).clamp(0.0, 1.0));
+    final come = part(0, DraftTable.bannerInMs, Curves.easeOutCubic);
+    final go = part(
+      DraftTable.bannerOutMs,
+      DraftTable.bannerInMs,
+      Curves.easeInCubic,
+    );
+    final width = _layout.size.width;
+    final middle = _layout.middle.center;
+
     double average(Side side) {
       final squad = _state.squad(side);
       return squad.fold(0, (sum, card) => sum + card.overall) / squad.length;
     }
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      spacing: 12,
-      children: [
-        for (final side in [_viewModel.me.other, _viewModel.me])
-          Text(
-            average(side).toStringAsFixed(1),
-            semanticsLabel:
-                '${_clubOf(side).code} average '
-                '${average(side).toStringAsFixed(1)}',
-            style: FbdText.rating.copyWith(color: sideColor(_viewModel, side)),
+    Widget score(Side side) {
+      final out = part(150, 500, Curves.easeOutBack);
+      final back = part(DraftTable.bannerOutMs - 100, 450, Curves.easeInCubic);
+      final shown = (out * (1 - back)).clamp(0.0, 1.2);
+      final crest = _layout.crest(side).center;
+      final above = side != _viewModel.me;
+      final seat = middle + Offset(0, above ? -72 : 72);
+      final at = Offset.lerp(crest, seat, shown)!;
+      return Positioned(
+        left: at.dx - 80,
+        top: at.dy - 30,
+        width: 160,
+        height: 60,
+        child: Opacity(
+          opacity: shown.clamp(0.0, 1.0),
+          child: Transform.scale(
+            scale: .3 + .7 * shown,
+            child: Center(
+              child: Text(
+                average(side).toStringAsFixed(1),
+                semanticsLabel:
+                    '${_clubOf(side).code} average '
+                    '${average(side).toStringAsFixed(1)}',
+                style: FbdText.rating.copyWith(
+                  fontSize: 46,
+                  height: 1,
+                  color: sideColor(_viewModel, side),
+                ),
+              ),
+            ),
           ),
-      ],
-    );
+        ),
+      );
+    }
+
+    return [
+      Positioned(
+        left: 0,
+        right: 0,
+        top: middle.dy - 30,
+        height: 60,
+        child: Transform.translate(
+          offset: Offset(width * (1 - come) - width * go, 0),
+          child: Center(
+            child: Text(
+              context.text.draftDone,
+              maxLines: 1,
+              style: FbdText.titleL.copyWith(
+                fontSize: 40,
+                height: 1,
+                color: FbdColors.ink,
+              ),
+            ),
+          ),
+        ),
+      ),
+      score(_viewModel.me.other),
+      score(_viewModel.me),
+    ];
   }
 }

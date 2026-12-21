@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../app/text.dart';
+import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_button.dart';
+import '../../app/widgets/fbd_icon.dart';
+import '../../app/widgets/halo.dart';
+import '../../app/widgets/score_board.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../core/models/keeper.dart';
 import '../../core/models/keeper_boost.dart';
 import '../../core/models/match_record.dart';
 import '../../services/game_store.dart';
-import 'paper_card.dart';
 import 'play_ticket.dart';
 
 /// S3 · the club, the keeper and the ticket into the next match.
@@ -17,16 +21,22 @@ class PlayTab extends StatelessWidget {
     super.key,
     required this.store,
     required this.onPlay,
+    required this.onPractice,
     required this.onFriend,
     required this.onClub,
+    required this.onSettings,
   });
 
   final GameStore store;
   final Future<void> Function() onPlay;
 
+  /// A match against the bot straight away.
+  final Future<void> Function() onPractice;
+
   /// Null while playing online is not set up.
   final VoidCallback? onFriend;
   final VoidCallback onClub;
+  final VoidCallback onSettings;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -34,40 +44,75 @@ class PlayTab extends StatelessWidget {
       child: ConstrainedBox(
         constraints: BoxConstraints(minHeight: constraints.maxHeight),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 16,
-                children: [_club(), _keeper()],
+                spacing: 12,
+                children: [
+                  StageSlide(
+                    from: AxisDirection.up,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: Transform.translate(
+                        offset: const Offset(12, 0),
+                        child: FbdIconButton(
+                          'settings',
+                          label: context.text.settings,
+                          onPressed: onSettings,
+                        ),
+                      ),
+                    ),
+                  ),
+                  StageSlide(
+                    from: AxisDirection.left,
+                    child: _club(context.text),
+                  ),
+                  StageSlide(
+                    from: AxisDirection.right,
+                    delay: .08,
+                    child: _keeper(context.text),
+                  ),
+                ],
               ),
               const SizedBox(height: 24),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
-                  PlayTicket(number: store.matches.length + 1, onTorn: onPlay),
-                  Row(
-                    spacing: 10,
-                    children: [
-                      Expanded(
-                        child: FbdButton(
-                          'Play a friend',
-                          style: FbdButtonStyle.tertiary,
-                          onPressed: onFriend,
+                  StageSlide(
+                    from: AxisDirection.down,
+                    delay: .1,
+                    child: PlayTicket(
+                      number: store.matches.length + 1,
+                      onTorn: onPlay,
+                    ),
+                  ),
+                  StageSlide(
+                    from: AxisDirection.down,
+                    delay: .2,
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        Expanded(
+                          child: FbdButton(
+                            context.text.playFriend,
+                            style: FbdButtonStyle.tertiary,
+                            onPressed: onFriend,
+                          ),
                         ),
-                      ),
-                      Expanded(
-                        child: FbdButton(
-                          'Practice vs bot',
-                          style: FbdButtonStyle.tertiary,
-                          onPressed: onPlay,
+                        Expanded(
+                          child: FbdButton(
+                            context.text.practice,
+                            style: FbdButtonStyle.tertiary,
+                            onPressed: onPractice,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -78,37 +123,65 @@ class PlayTab extends StatelessWidget {
     ),
   );
 
-  Widget _club() {
+  /// The club as on the match board: an ink bar the crest grows out of,
+  /// with the name and the record in outlined numbers.
+  Widget _club(AppText text) {
     final club = store.club!;
     return Semantics(
       button: true,
       child: GestureDetector(
         onTap: onClub,
-        child: PaperCard(
-          child: Row(
-            spacing: 14,
+        child: SizedBox(
+          height: 96,
+          child: Stack(
+            clipBehavior: Clip.none,
             children: [
-              SizedBox(height: 70, child: ClubCrest(club)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 4,
+              const Positioned(
+                left: 30,
+                right: 0,
+                top: 16,
+                height: 64,
+                child: ColoredBox(color: FbdColors.ink),
+              ),
+              Positioned(
+                left: 2,
+                top: 6,
+                child: Halo(
+                  color: FbdColors.ink,
+                  child: SizedBox(
+                    width: 72,
+                    height: 84,
+                    child: ClubCrest(club, hasEdge: true),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 92,
+                right: 14,
+                top: 16,
+                height: 64,
+                child: Row(
+                  spacing: 12,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        nameUpperCase(club.name),
-                        style: FbdText.titleM.copyWith(color: FbdColors.ink),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          nameUpperCase(club.name),
+                          style: outlined(
+                            FbdText.titleM.copyWith(
+                              fontSize: 22,
+                              color: FbdColors.paper,
+                            ),
+                            width: 5,
+                          ),
+                        ),
                       ),
                     ),
-                    Row(
-                      spacing: 12,
-                      children: [
-                        _record(store.count(Outcome.win), 'W'),
-                        _record(store.count(Outcome.draw), 'D'),
-                        _record(store.count(Outcome.loss), 'L'),
-                      ],
-                    ),
+                    _record(store.count(Outcome.win), text.wonShort),
+                    _record(store.count(Outcome.draw), text.drawnShort),
+                    _record(store.count(Outcome.loss), text.lostShort),
                   ],
                 ),
               ),
@@ -119,23 +192,19 @@ class PlayTab extends StatelessWidget {
     );
   }
 
-  Widget _record(int count, String label) => Row(
-    spacing: 4,
-    crossAxisAlignment: CrossAxisAlignment.baseline,
-    textBaseline: TextBaseline.alphabetic,
+  Widget _record(int count, String label) => Column(
+    mainAxisSize: MainAxisSize.min,
     children: [
-      Text(
-        '$count',
-        style: FbdText.titleM.copyWith(fontSize: 18, color: FbdColors.ink),
-      ),
+      OutlinedNumber('$count', size: 26, outline: 7),
       Text(
         label,
-        style: FbdText.labelS.copyWith(color: FbdColors.textSecondary),
+        style: FbdText.labelS.copyWith(color: FbdColors.disabledText),
       ),
     ],
   );
 
-  Widget _keeper() => PaperCard(
+  Widget _keeper(AppText text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
@@ -209,8 +278,14 @@ class PlayTab extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Text(
-                    KeeperBoost.byId(id).name.toUpperCase(),
-                    style: FbdText.labelM.copyWith(color: FbdColors.paper),
+                    text.boost(id, KeeperBoost.byId(id).name.toUpperCase()),
+                    style: outlined(
+                      FbdText.titleM.copyWith(
+                        fontSize: 15,
+                        color: FbdColors.paper,
+                      ),
+                      width: 4,
+                    ),
                   ),
                 ),
             ],

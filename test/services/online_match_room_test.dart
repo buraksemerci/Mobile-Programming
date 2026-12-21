@@ -9,6 +9,7 @@ import 'package:football_blind_draft/core/models/club.dart';
 import 'package:football_blind_draft/core/models/side.dart';
 import 'package:football_blind_draft/core/models/team_plan.dart';
 import 'package:football_blind_draft/core/online/bid_log.dart';
+import 'package:football_blind_draft/core/sim/match_result.dart';
 import 'package:football_blind_draft/core/sim/team_score.dart';
 import 'package:football_blind_draft/services/online_match_room.dart';
 import 'package:football_blind_draft/services/room_link.dart';
@@ -22,8 +23,11 @@ class _Server {
   final Duration delay;
   final bids = <LoggedBid>[];
   final listeners = <StreamController<List<LoggedBid>>>[];
-  final plans = <Side, TeamPlan>{};
-  final bothPlans = Completer<Map<Side, TeamPlan>>();
+  final plans = {for (final half in MatchHalf.values) half: <Side, TeamPlan>{}};
+  final bothPlans = {
+    for (final half in MatchHalf.values) half: Completer<Map<Side, TeamPlan>>(),
+  };
+  final firstPlanAt = Completer<int>();
 
   void publish() {
     final all = [...bids];
@@ -43,6 +47,7 @@ class _Link implements RoomLink {
         clubs: {Side.home: botClubs.first, Side.away: botClubs.last},
         seed: 7,
         startsAt: _server.now(),
+        isFinal: true,
       ) {
     _server.listeners.add(_bids);
   }
@@ -84,13 +89,18 @@ class _Link implements RoomLink {
   }
 
   @override
-  Future<void> sendPlan(TeamPlan plan) async {
-    _server.plans[info.mySide] = plan;
-    if (_server.plans.length == 2) _server.bothPlans.complete(_server.plans);
+  Future<void> sendPlan(MatchHalf half, TeamPlan plan) async {
+    final plans = _server.plans[half]!..[info.mySide] = plan;
+    if (!_server.firstPlanAt.isCompleted) _server.firstPlanAt.complete(now());
+    if (plans.length == 2) _server.bothPlans[half]!.complete(plans);
   }
 
   @override
-  Future<Map<Side, TeamPlan>> get plans => _server.bothPlans.future;
+  Future<int> get firstPlanAt => _server.firstPlanAt.future;
+
+  @override
+  Future<Map<Side, TeamPlan>> plans(MatchHalf half) =>
+      _server.bothPlans[half]!.future;
 
   @override
   Future<Side> get walkover => Completer<Side>().future;
@@ -98,6 +108,12 @@ class _Link implements RoomLink {
   @override
   void close() => _bids.close();
 }
+
+String _fingerprint(MatchResult r) => jsonEncode([
+  for (final e in r.events) e.toJson(),
+  for (final k in r.penalties) k.toJson(),
+  r.stats,
+]);
 
 void main() {
   final players = parsePlayers(
@@ -115,7 +131,7 @@ void main() {
     final away = OnlineMatchRoom(_Link(server, Side.away), players: players);
     final rooms = [home, away];
 
-    for (var step = 0; step < 3000; step++) {
+    for (var step = 0; step < 4000; step++) {
       if (rooms.every(
         (room) => room.state.value.phase == AuctionPhase.finished,
       )) {
@@ -135,13 +151,99 @@ void main() {
     expect(jsonEncode(home.state.value), jsonEncode(away.state.value));
     expect(server.bids.length, greaterThan(12));
 
-    final results = await Future.wait([
+    // This is a final: nine players each.
+    expect(home.state.value.squad(Side.home), hasLength(9));
+
+    final firstHalves = await Future.wait([
       for (final room in rooms)
         room.submitPlan(bestPlan(room.state.value.squad(room.mySide))),
     ]);
-    expect(jsonEncode(results.first), jsonEncode(results.last));
+    expect(_fingerprint(firstHalves.first), _fingerprint(firstHalves.last));
+    expect(firstHalves.first.isHalfTime, isTrue);
+    final results = await Future.wait([
+      for (final room in rooms)
+        room.submitHalfTimePlan(
+          bestPlan(
+            room.state.value.squad(room.mySide).reversed.take(6).toList(),
+            isAllOut: room == home,
+          ),
+        ),
+    ]);
+    expect(_fingerprint(results.first), _fingerprint(results.last));
+    expect(results.first.winner, isNotNull);
     for (final room in rooms) {
       room.dispose();
     }
+  });
+
+  testWidgets('a bid at the last moment is not lost on a slow line', (
+    tester,
+  ) async {
+    final server = _Server(
+      () => tester.binding.clock.now().millisecondsSinceEpoch,
+      delay: const Duration(milliseconds: 400),
+    );
+    final rooms = [
+      for (final side in Side.values)
+        OnlineMatchRoom(_Link(server, side), players: players),
+    ];
+    final opener = rooms.first.state.value.opener;
+    final me = rooms[opener.index];
+    final rival = rooms[opener.other.index];
+    unawaited(me.placeBid(1));
+    while (rival.state.value.bid == 0) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    // 50 ms before the clock shows zero; it reaches the server 350 ms late.
+    final deadline = rival.state.value.deadline;
+    while (rival.now() < deadline - 50) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    unawaited(rival.placeBid(2));
+    await tester.pump(const Duration(milliseconds: 900));
+    for (final room in rooms) {
+      expect(room.state.value.phase, AuctionPhase.bidding);
+      expect(room.state.value.leader, rival.mySide);
+      expect(room.state.value.bid, 2);
+    }
+    // After zero nobody can start a new bid.
+    while (me.now() < me.state.value.deadline) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    unawaited(me.placeBid(3));
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(me.state.value.bid, 2);
+    for (final room in rooms) {
+      room.dispose();
+    }
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a higher bid survives when the rival was faster', (
+    tester,
+  ) async {
+    final server = _Server(
+      () => tester.binding.clock.now().millisecondsSinceEpoch,
+      delay: const Duration(milliseconds: 120),
+    );
+    final rooms = [
+      for (final side in Side.values)
+        OnlineMatchRoom(_Link(server, side), players: players),
+    ];
+    final first = rooms[rooms.first.state.value.opener.index];
+    final second = rooms[first.mySide.other.index];
+    await tester.pump(const Duration(milliseconds: 3200));
+    unawaited(first.placeBid(1));
+    await tester.pump(const Duration(milliseconds: 10));
+    unawaited(second.placeBid(5));
+    await tester.pump(const Duration(seconds: 1));
+    for (final room in rooms) {
+      expect(
+        (room.state.value.leader, room.state.value.bid),
+        (second.mySide, 5),
+      );
+      room.dispose();
+    }
+    await tester.pump(const Duration(seconds: 1));
   });
 }
