@@ -1,3 +1,4 @@
+import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/draft/auction_engine.dart';
@@ -19,6 +20,8 @@ class DraftViewModel extends ChangeNotifier {
 
   AuctionState _state;
   int _lastRaise = 0;
+  Side? _arrowFrom;
+  int _arrowSince = 0;
 
   AuctionState get state => _state;
   Side get me => room.mySide;
@@ -36,6 +39,27 @@ class DraftViewModel extends ChangeNotifier {
   /// How much the last bid added. Big raises hit the table harder.
   int get lastRaise => _lastRaise;
 
+  /// How long the arrow takes round the frame to its new side.
+  static const arrowMs = 900;
+
+  /// Where the arrow of the bezel stands: 0 at the top of the table, 0.5 at
+  /// the bottom, counted clockwise round the card. When the card turns to the
+  /// other side it runs round, passes the middle a little and settles.
+  double get arrowAt {
+    double sideAt(Side side) => side == me ? .5 : 0;
+    final to = sideAt(owner);
+    final from = _arrowFrom;
+    if (from == null || from == owner) return to;
+    final u = ((room.now() - _arrowSince) / arrowMs).clamp(0.0, 1.0);
+    // Glides round, passes the middle by a hair and comes back to it.
+    const past = .035;
+    final f = u < .75
+        ? Curves.easeInOutCubic.transform(u / .75) * (1 + past)
+        : 1 + past - past * Curves.easeOutCubic.transform((u - .75) / .25);
+    final start = sideAt(from);
+    return (start + .5 * f) % 1;
+  }
+
   /// Who gets the card if nothing changes.
   Side get owner => state.currentPick?.side ?? state.leader ?? state.opener;
 
@@ -45,6 +69,9 @@ class DraftViewModel extends ChangeNotifier {
       _engine.check(state, me, amount, room.now()) == null;
 
   void bid(int amount) => room.placeBid(amount);
+
+  /// Seconds in the current window, one notch each on the bezel.
+  int get windowSeconds => (_windowMs / 1000).round();
 
   int get _windowMs => state.phase == AuctionPhase.opening
       ? AuctionEngine.openingMs
@@ -75,9 +102,17 @@ class DraftViewModel extends ChangeNotifier {
 
   void _onState() {
     final next = room.state.value;
-    final previousBid = next.cardIndex == _state.cardIndex ? _state.bid : 0;
+    final ownerBefore = owner;
+    final sameCard = next.cardIndex == _state.cardIndex;
+    final previousBid = sameCard ? _state.bid : 0;
     if (next.bid > previousBid) _lastRaise = next.bid - previousBid;
     _state = next;
+    if (!sameCard) {
+      _arrowFrom = null;
+    } else if (owner != ownerBefore) {
+      _arrowFrom = ownerBefore;
+      _arrowSince = room.now();
+    }
     notifyListeners();
   }
 

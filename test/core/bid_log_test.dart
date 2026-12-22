@@ -33,13 +33,21 @@ void main() {
     expect(a.currentPick!.price, 7);
   });
 
-  test('a bid made in time changes a sale that was already shown', () {
+  test('a bid that was on its way at the last second still counts', () {
     final first = bid(0, Side.home, 1, 1000);
-    final sold = replayBids(start, [first], 6100);
-    expect(sold.currentPick!.side, Side.home);
-    final late = replayBids(start, [first, bid(1, Side.away, 2, 5900)], 6100);
-    expect(late.phase, AuctionPhase.bidding);
+    // The window ends at 5000; until 6000 nothing is sold yet.
+    final waiting = replayBids(start, [first], 5900);
+    expect(waiting.phase, AuctionPhase.bidding);
+    final late = replayBids(start, [first, bid(1, Side.away, 2, 5900)], 5950);
     expect(late.leader, Side.away);
+    expect(late.deadline, 5900 + 4000);
+
+    expect(replayBids(start, [first], 6000).currentPick!.side, Side.home);
+    final tooLate = replayBids(start, [
+      first,
+      bid(1, Side.away, 2, 6000),
+    ], 6100);
+    expect(tooLate.currentPick!.side, Side.home);
   });
 
   test('bids against the rules count for nobody', () {
@@ -48,7 +56,7 @@ void main() {
       bid(1, Side.home, 2, 1000),
       bid(2, Side.home, 4, 1500), // outbids himself
       bid(3, Side.away, 99, 2000), // more than he has
-      bid(4, Side.away, 3, 7000), // too late
+      bid(4, Side.away, 3, 8000), // too late
     ], 5999);
     expect((state.leader, state.bid), (Side.home, 2));
   });

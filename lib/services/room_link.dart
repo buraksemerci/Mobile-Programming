@@ -11,6 +11,7 @@ class RoomInfo {
     required this.clubs,
     required this.seed,
     required this.startsAt,
+    required this.isFinal,
   });
 
   final String code;
@@ -22,7 +23,13 @@ class RoomInfo {
 
   /// When the first card is dealt, on the server's clock.
   final int startsAt;
+
+  /// A final always has a winner: extra time, then penalties.
+  final bool isFinal;
 }
+
+/// Both players lock in a plan before each half.
+enum MatchHalf { first, second }
 
 /// The wire between two phones in the same room. Knows nothing of the rules of
 /// the game.
@@ -43,10 +50,14 @@ abstract interface class RoomLink {
     required int amount,
   });
 
-  Future<void> sendPlan(TeamPlan plan);
+  Future<void> sendPlan(MatchHalf half, TeamPlan plan);
 
-  /// Both plans, once both are in.
-  Future<Map<Side, TeamPlan>> get plans;
+  /// When the first of both plans for the first half was locked, on the
+  /// server's clock.
+  Future<int> get firstPlanAt;
+
+  /// Both plans for [half], once both are in.
+  Future<Map<Side, TeamPlan>> plans(MatchHalf half);
 
   /// Who wins because the other one stayed away.
   Future<Side> get walkover;

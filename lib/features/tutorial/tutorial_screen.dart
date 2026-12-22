@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/text.dart';
 import '../../core/models/club.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
@@ -32,7 +33,7 @@ class TutorialScreen extends StatefulWidget {
   State<TutorialScreen> createState() => _TutorialScreenState();
 }
 
-enum _PlanLesson { swap, tactic, ready }
+enum _PlanLesson { swap, bench, tactic, ready }
 
 class _TutorialScreenState extends State<TutorialScreen> {
   /// The slots of the two players who start in each other's place.
@@ -59,16 +60,16 @@ class _TutorialScreenState extends State<TutorialScreen> {
   }
 
   void _startPlan() {
-    final lineup = PlanViewModel.fromBack(_room.state.value.squad(Side.home));
-    // From the back: CB CB AM WG WG ST. The winger and the playmaker change
-    // places to fit 2-3-1; then the striker is put in defence.
+    final lineup = PlanViewModel.inOrder(_room.state.value.squad(Side.home));
+    // From the back: CB CB CM LW RW ST. The left winger and the midfielder
+    // change places to fit 2-3-1; then the striker is put in defence.
     final winger = lineup[3];
     lineup[3] = lineup[2];
     lineup[2] = winger;
     final plan = PlanViewModel(lineup)..swap(_wrongSlots.$1, _wrongSlots.$2);
     plan.addListener(() {
       if (_planLesson == _PlanLesson.swap && plan.isEveryoneInPlace) {
-        setState(() => _planLesson = _PlanLesson.tactic);
+        setState(() => _planLesson = _PlanLesson.bench);
       }
     });
     setState(() => _plan = plan);
@@ -86,7 +87,7 @@ class _TutorialScreenState extends State<TutorialScreen> {
           builder: (context, lesson, _) => lesson == null
               ? const SizedBox.shrink()
               : Coach(
-                  text: lesson.text,
+                  text: _words(context.text, lesson.text),
                   holes: [_target(layout, lesson.target)],
                   onTap: lesson.bid == null ? _room.next : null,
                   onSkip: widget.onDone,
@@ -103,6 +104,17 @@ class _TutorialScreenState extends State<TutorialScreen> {
       ),
     },
   );
+
+  static String _words(AppText text, LessonText lesson) => switch (lesson) {
+    LessonText.card => text.lessonCard,
+    LessonText.bid => text.lessonBid,
+    LessonText.timer => text.lessonTimer,
+    LessonText.coins => text.lessonCoins,
+    LessonText.rival => text.lessonRival,
+    LessonText.jump => text.lessonJump,
+    LessonText.wait => text.lessonWait,
+    LessonText.free => text.lessonFree,
+  };
 
   Rect _target(TableLayout layout, LessonTarget target) {
     final bar = layout.bidBar;
@@ -131,21 +143,27 @@ class _TutorialScreenState extends State<TutorialScreen> {
   Widget _planCoach(PlanLayout layout, PlanViewModel plan) =>
       switch (_planLesson) {
         _PlanLesson.swap => Coach(
-          text: 'Swap them',
+          text: context.text.lessonSwap,
           holes: [
             layout.slot(plan.formation, _wrongSlots.$1),
             layout.slot(plan.formation, _wrongSlots.$2),
           ],
           onSkip: widget.onDone,
         ),
+        _PlanLesson.bench => Coach(
+          text: context.text.lessonBench,
+          holes: [layout.bench],
+          onTap: () => setState(() => _planLesson = _PlanLesson.tactic),
+          onSkip: widget.onDone,
+        ),
         _PlanLesson.tactic => Coach(
-          text: 'Each one beats the next',
+          text: context.text.lessonTactic,
           holes: [layout.tactics],
           onTap: () => setState(() => _planLesson = _PlanLesson.ready),
           onSkip: widget.onDone,
         ),
         _PlanLesson.ready => Coach(
-          text: 'Lock it in',
+          text: context.text.lessonReady,
           holes: [layout.ready],
           onSkip: widget.onDone,
         ),

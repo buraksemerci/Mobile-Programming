@@ -14,20 +14,20 @@ void main() {
   );
   AuctionState start() => engine.start(generatePool(players, 1), Side.home, 0);
 
-  test('only the opener may bid in the first 3 seconds', () {
+  test('only the opener may bid in the first 2 seconds', () {
     final state = start();
-    expect(engine.check(state, Side.away, 1, 2999), BidError.openerOnly);
-    expect(engine.check(state, Side.home, 1, 2999), isNull);
-    expect(engine.check(state, Side.away, 1, 3000), isNull);
-    expect(engine.check(state, Side.home, 1, 3000), isNull);
+    expect(engine.check(state, Side.away, 1, 1999), BidError.openerOnly);
+    expect(engine.check(state, Side.home, 1, 1999), isNull);
+    expect(engine.check(state, Side.away, 1, 2000), isNull);
+    expect(engine.check(state, Side.home, 1, 2000), isNull);
   });
 
-  test('a bid restarts the 5 second window', () {
+  test('a bid restarts the 4 second window', () {
     var state = engine.bid(start(), Side.home, 5, 1000);
-    expect(state.deadline, 6000);
-    state = engine.bid(state, Side.away, 6, 5999);
-    expect(state.deadline, 10999);
-    expect(engine.check(state, Side.home, 7, 10999), BidError.tooLate);
+    expect(state.deadline, 5000);
+    state = engine.bid(state, Side.away, 6, 4999);
+    expect(state.deadline, 8999);
+    expect(engine.check(state, Side.home, 7, 8999), BidError.tooLate);
   });
 
   test('rejects double, low and unaffordable bids', () {
@@ -70,24 +70,24 @@ void main() {
   test('when one squad is full the rest go to the other side', () {
     var state = start();
     var now = 0;
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 8; i++) {
       now = state.deadline;
       state = engine.bid(state, Side.home, 1, now);
       state = engine.pass(state, Side.away, now);
-      if (i < 5) state = engine.tick(state, state.deadline);
+      if (i < 7) state = engine.tick(state, state.deadline);
     }
-    expect(state.squad(Side.home), hasLength(6));
-    expect(state.squad(Side.away), hasLength(6));
-    expect(state.picks.where((p) => p.auto), hasLength(6));
-    expect(state.coins[Side.home], 24);
+    expect(state.squad(Side.home), hasLength(8));
+    expect(state.squad(Side.away), hasLength(8));
+    expect(state.picks.where((p) => p.auto), hasLength(8));
+    expect(state.coins[Side.home], 22);
     expect(engine.tick(state, state.deadline).phase, AuctionPhase.finished);
   });
 
   test('an abandoned draft still finishes with two full squads', () {
     final state = engine.tick(start(), 1000000);
     expect(state.phase, AuctionPhase.finished);
-    expect(state.squad(Side.home), hasLength(6));
-    expect(state.squad(Side.away), hasLength(6));
+    expect(state.squad(Side.home), hasLength(8));
+    expect(state.squad(Side.away), hasLength(8));
   });
 
   test('state survives a JSON round trip', () {

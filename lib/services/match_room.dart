@@ -25,15 +25,25 @@ abstract interface class MatchRoom {
   /// Bids for [mySide]. A bid the rules do not allow is ignored.
   Future<void> placeBid(int amount);
 
-  /// Locks in the plan of [mySide]. Completes when both plans are in and the
-  /// match has been played.
+  /// Locks in the plan of [mySide]. Completes when both plans are in, with the
+  /// first half.
   Future<MatchResult> submitPlan(TeamPlan plan);
+
+  /// The same at half time. Completes with the whole match.
+  Future<MatchResult> submitHalfTimePlan(TeamPlan plan);
+
+  /// When the first of both plans was locked; the other one has to hurry from
+  /// then on.
+  ValueListenable<int?> get firstPlanAt;
 
   /// The winner once the other player has stayed away for too long.
   ValueListenable<Side?> get walkover;
 
   void dispose();
 }
+
+/// For rooms in which nobody waits for a plan.
+const ValueListenable<int?> neverPlanned = AlwaysStoppedValue(null);
 
 /// For rooms that nobody can stay away from.
 const ValueListenable<Side?> neverWalkover = AlwaysStoppedValue(null);

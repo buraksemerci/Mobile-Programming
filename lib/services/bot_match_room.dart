@@ -12,7 +12,7 @@ import '../core/models/player_card.dart';
 import '../core/models/side.dart';
 import '../core/models/team_plan.dart';
 import '../core/sim/match_result.dart';
-import '../core/sim/match_simulator.dart';
+import '../core/sim/match_run.dart';
 import 'match_room.dart';
 
 /// A match against [BotPlayer] that runs entirely on this phone.
@@ -44,6 +44,10 @@ class BotMatchRoom implements MatchRoom {
   late final ValueNotifier<AuctionState> _state;
   late final Timer _timer;
 
+  late final int _seed = _random.nextInt(1 << 32);
+  late final MatchRun _run;
+  late final MatchResult _firstHalf;
+
   /// When the bot acts on the current state, as if it were thinking.
   int? _botMovesAt;
 
@@ -55,6 +59,9 @@ class BotMatchRoom implements MatchRoom {
 
   @override
   bool get canLeave => true;
+
+  @override
+  ValueListenable<int?> get firstPlanAt => neverPlanned;
 
   @override
   ValueListenable<Side?> get walkover => neverWalkover;
@@ -69,8 +76,23 @@ class BotMatchRoom implements MatchRoom {
   Future<void> placeBid(int amount) async => _bid(mySide, amount);
 
   @override
-  Future<MatchResult> submitPlan(TeamPlan plan) async => const MatchSimulator()
-      .simulate(plan, _bot.makePlan(_state.value), _random.nextInt(1 << 32));
+  Future<MatchResult> submitPlan(TeamPlan plan) async {
+    _run = MatchRun({
+      mySide: plan,
+      _bot.side: _bot.makePlan(_state.value),
+    }, _seed);
+    return _firstHalf = _run.firstHalf();
+  }
+
+  @override
+  Future<MatchResult> submitHalfTimePlan(TeamPlan plan) async {
+    final botPlan = _bot.makeHalfTimePlan(
+      _state.value,
+      _run.before[_bot.side]!,
+      _firstHalf,
+    );
+    return _run.secondHalf({mySide: plan, _bot.side: botPlan});
+  }
 
   @override
   void dispose() {

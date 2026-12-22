@@ -31,7 +31,7 @@ Future<void> main() async {
   final code = file.existsSync() ? file.readAsStringSync().trim() : '';
   final RoomLink link;
   if (code.isEmpty) {
-    final room = await lobby.open(botClubs.first);
+    final room = await lobby.open(botClubs.first, isFinal: false);
     _log('code ${room.code}');
     link = await room.joined;
   } else {

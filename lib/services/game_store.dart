@@ -11,7 +11,9 @@ import '../core/models/match_record.dart';
 /// There is no account; the club is the player's identity.
 class GameStore extends ChangeNotifier {
   GameStore(this._preferences)
-    : _isTutorialDone = _preferences.getBool(_tutorialKey) ?? false {
+    : _isTutorialDone = _preferences.getBool(_tutorialKey) ?? false,
+      _language = _preferences.getString(_languageKey),
+      _hasVibration = _preferences.getBool(_vibrationKey) ?? true {
     if (_preferences.getString(_clubKey) case final source?) {
       _club = Club.fromJson(jsonDecode(source) as Map<String, dynamic>);
     }
@@ -24,15 +26,23 @@ class GameStore extends ChangeNotifier {
   static const _tutorialKey = 'tutorialDone';
   static const _clubKey = 'club';
   static const _matchesKey = 'matches';
+  static const _languageKey = 'language';
+  static const _vibrationKey = 'vibration';
 
   final SharedPreferences _preferences;
 
   bool _isTutorialDone;
   Club? _club;
+  String? _language;
+  bool _hasVibration;
   late List<MatchRecord> _matches;
 
   bool get isTutorialDone => _isTutorialDone;
   Club? get club => _club;
+
+  /// Language code of the app; null follows the phone.
+  String? get language => _language;
+  bool get hasVibration => _hasVibration;
 
   /// Newest first.
   List<MatchRecord> get matches => List.unmodifiable(_matches);
@@ -49,6 +59,18 @@ class GameStore extends ChangeNotifier {
     _isTutorialDone = true;
     notifyListeners();
     return _preferences.setBool(_tutorialKey, true);
+  }
+
+  Future<void> saveLanguage(String language) {
+    _language = language;
+    notifyListeners();
+    return _preferences.setString(_languageKey, language);
+  }
+
+  Future<void> saveVibration({required bool isOn}) {
+    _hasVibration = isOn;
+    notifyListeners();
+    return _preferences.setBool(_vibrationKey, isOn);
   }
 
   Future<void> saveClub(Club club) {

@@ -28,7 +28,7 @@ void main() {
           .inflate(TableLayout.lean)
           .expandToInclude(layout.status);
       for (final side in Side.values) {
-        for (var count = 1; count <= 6; count++) {
+        for (var count = 1; count <= 9; count++) {
           for (var i = 0; i < count; i++) {
             final place = layout.fan(side, i, count.toDouble());
             for (final corner in corners(place)) {
@@ -48,11 +48,14 @@ void main() {
       final middle = layout.crest(side).center.dx;
       expect(layout.fan(side, 0, 1).center.dx, closeTo(middle, 1e-9));
       expect(layout.fan(side, 0, 1).angle, closeTo(0, 1e-9));
-      for (var count = 2; count <= 6; count++) {
+      for (var count = 2; count <= 9; count++) {
         final left = layout.fan(side, 0, count.toDouble()).center.dx;
         final right = layout.fan(side, count - 1, count.toDouble()).center.dx;
         expect(middle - left, closeTo(right - middle, 1e-9));
-        expect(left, lessThan(layout.fan(side, 0, count - 1.0).center.dx));
+        expect(
+          left,
+          lessThan(layout.fan(side, 0, count - 1.0).center.dx + 1e-9),
+        );
       }
     }
   });

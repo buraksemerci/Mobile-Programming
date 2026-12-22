@@ -1,3 +1,4 @@
+import '../models/formation.dart';
 import '../models/player_card.dart';
 import '../models/side.dart';
 import 'auction_state.dart';
@@ -18,15 +19,18 @@ enum BidError {
 /// The caller supplies the clock, so the rules run the same in tests, against
 /// the bot and online.
 class AuctionEngine {
-  const AuctionEngine();
+  const AuctionEngine({this.lateMs = 0});
+
+  /// How long after the last second a bid still counts. Online a bid needs
+  /// time to reach the server; the buttons close on time all the same.
+  final int lateMs;
 
   static const startCoins = 30;
-  static const squadSize = 6;
-  static const openingMs = 3000;
-  static const biddingMs = 5000;
+  static const openingMs = 2000;
+  static const biddingMs = 4000;
 
   /// Pause after a sale, in which the card moves to its new team.
-  static const soldMs = 2500;
+  static const soldMs = 1600;
 
   /// Extra pause for each card dealt to the other side once a squad is full.
   static const dealMs = 350;
@@ -36,8 +40,8 @@ class AuctionEngine {
       soldMs + dealMs * state.picks.where((pick) => pick.auto).length;
 
   AuctionState start(List<PlayerCard> pool, Side firstOpener, int now) {
-    if (pool.length != squadSize * 2) {
-      throw ArgumentError('A draft needs ${squadSize * 2} cards');
+    if (pool.length.isOdd || pool.length < 2 * Formation.teamSize) {
+      throw ArgumentError('A draft needs two full teams');
     }
     return AuctionState(
       pool: List.unmodifiable(pool),
@@ -60,7 +64,7 @@ class AuctionEngine {
       if (now < state.deadline) return BidError.openerOnly;
       return check(tick(state, now), side, amount, now);
     }
-    if (now >= _closesAt(state)) return BidError.tooLate;
+    if (now >= _closesAt(state) + lateMs) return BidError.tooLate;
     if (state.leader == side) return BidError.alreadyLeading;
     if (amount <= state.bid) return BidError.tooLow;
     if (amount > state.coins[side]!) return BidError.notEnoughCoins;
@@ -106,19 +110,24 @@ class AuctionEngine {
   /// time is harmless, so both phones may do it.
   AuctionState tick(AuctionState state, int now) {
     var current = state;
-    while (current.phase != AuctionPhase.finished && now >= current.deadline) {
+    while (current.phase != AuctionPhase.finished && now >= _endOf(current)) {
       current = switch (current.phase) {
         AuctionPhase.opening => current.copyWith(
           phase: AuctionPhase.bidding,
           deadline: current.deadline + biddingMs,
         ),
-        AuctionPhase.bidding => _sell(current, current.deadline),
+        AuctionPhase.bidding => _sell(current, _endOf(current)),
         AuctionPhase.sold => _next(current, current.deadline),
         AuctionPhase.finished => current,
       };
     }
     return current;
   }
+
+  /// When the current phase is over, with the time left for late bids.
+  int _endOf(AuctionState state) => state.phase == AuctionPhase.bidding
+      ? state.deadline + lateMs
+      : state.deadline;
 
   /// In the opening window the opener may still bid until the window that
   /// follows it ends.
@@ -132,7 +141,8 @@ class AuctionEngine {
       ...state.picks,
       DraftPick(card: state.card, side: winner, price: state.bid),
     ];
-    final isFull = picks.where((p) => p.side == winner).length == squadSize;
+    final isFull =
+        picks.where((p) => p.side == winner).length == state.squadSize;
     if (isFull) {
       picks.addAll([
         for (final card in state.pool.skip(state.cardIndex + 1))

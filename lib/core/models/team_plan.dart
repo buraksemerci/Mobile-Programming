@@ -3,13 +3,14 @@ import 'keeper_boost.dart';
 import 'player_card.dart';
 import 'tactic.dart';
 
-/// What a player locks in at the end of the plan phase.
+/// What a player locks in before a half.
 class TeamPlan {
   TeamPlan({
     required this.formation,
     required List<PlayerCard> lineup,
     required this.tactic,
     List<String> boostIds = const [],
+    this.isAllOut = false,
   }) : lineup = List.unmodifiable(lineup),
        boostIds = List.unmodifiable(boostIds) {
     if (lineup.length != formation.slots.length ||
@@ -30,6 +31,7 @@ class TeamPlan {
     ],
     tactic: Tactic.values.byName(json['tactic'] as String),
     boostIds: List<String>.from(json['boosts'] as List),
+    isAllOut: json['allOut'] as bool,
   );
 
   final Formation formation;
@@ -39,6 +41,9 @@ class TeamPlan {
   final Tactic tactic;
   final List<String> boostIds;
 
+  /// Everyone goes forward: more goals for both, most of them against.
+  final bool isAllOut;
+
   Iterable<KeeperBoost> get boosts => boostIds.map(KeeperBoost.byId);
 
   Map<String, dynamic> toJson() => {
@@ -46,5 +51,6 @@ class TeamPlan {
     'lineup': [for (final card in lineup) card.toJson()],
     'tactic': tactic.name,
     'boosts': boostIds,
+    'allOut': isAllOut,
   };
 }

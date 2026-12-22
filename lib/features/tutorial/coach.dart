@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/text.dart';
 import '../../app/theme.dart';
 
 /// Darkens the screen except for the parts the lesson is about, with a few
@@ -80,7 +81,7 @@ class _CoachState extends State<Coach> with SingleTickerProviderStateMixin {
                   spacing: 8,
                   children: [
                     Text(
-                      widget.text.toUpperCase(),
+                      widget.text,
                       textAlign: TextAlign.center,
                       style: FbdText.titleL.copyWith(color: FbdColors.paper),
                     ),
@@ -88,7 +89,7 @@ class _CoachState extends State<Coach> with SingleTickerProviderStateMixin {
                       FadeTransition(
                         opacity: _pulse,
                         child: Text(
-                          'TAP',
+                          context.text.tap,
                           style: FbdText.labelM.copyWith(
                             color: FbdColors.paper,
                           ),
@@ -111,7 +112,7 @@ class _CoachState extends State<Coach> with SingleTickerProviderStateMixin {
                   shape: const RoundedRectangleBorder(),
                   minimumSize: const Size(72, 48),
                 ),
-                child: const Text('Skip', style: FbdText.button),
+                child: Text(context.text.skip, style: FbdText.button),
               ),
             ),
         ],

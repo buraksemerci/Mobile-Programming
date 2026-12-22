@@ -1,87 +1,115 @@
+import 'dart:math';
+
 import '../models/formation.dart';
 import '../models/player_card.dart';
 import '../models/tactic.dart';
 import '../models/team_plan.dart';
+import 'chemistry.dart';
 
 const _neighbours = {
-  {Position.wg, Position.fb},
-  {Position.am, Position.st},
-  {Position.dm, Position.cb},
+  // A full back can play on either wing.
+  {Position.lw, Position.lb},
+  {Position.lw, Position.rb},
+  {Position.rw, Position.lb},
+  {Position.rw, Position.rb},
+  {Position.cam, Position.st},
+  {Position.cdm, Position.cb},
 };
 
 /// Overall points lost when a [natural] player fills [slot].
-int positionPenalty(Position natural, FormationSlot slot) {
-  int penalty(Position target) {
-    if (natural == target) return 0;
-    final isNeighbour = _neighbours.any(
-      (pair) => pair.contains(natural) && pair.contains(target),
-    );
-    if (isNeighbour || natural.line == target.line) return 3;
-    return (natural.line.index - target.line.index).abs() == 1 ? 8 : 15;
-  }
-
-  return slot.natural.map(penalty).reduce((a, b) => a < b ? a : b);
+int positionPenalty(Position natural, Position slot) {
+  if (natural == slot) return 0;
+  final isNeighbour = _neighbours.any(
+    (pair) => pair.contains(natural) && pair.contains(slot),
+  );
+  if (isNeighbour || natural.line == slot.line) return 3;
+  return (natural.line.index - slot.line.index).abs() == 1 ? 8 : 15;
 }
 
-/// Chemistry points (0-3) of each lineup slot: natural position, a linked
-/// neighbour with a fitting style, and the style the slot asks for.
-List<int> chemistryPoints(Formation formation, List<PlayerCard> lineup) => [
-  for (var i = 0; i < lineup.length; i++)
-    (formation.slots[i].natural.contains(lineup[i].position) ? 1 : 0) +
-        (formation.links.any(
-              (link) =>
-                  (link.$1 == i || link.$2 == i) &&
-                  lineup[link.$1].style.fitsWith(lineup[link.$2].style),
-            )
-            ? 1
-            : 0) +
-        (lineup[i].style == formation.slots[i].wantedStyle ? 1 : 0),
-];
+/// Overall points a tired player has lost: twenty when nothing is left.
+int tiredPoints(double strength) => ((1 - strength) * 20).round();
+
+/// How many players suit [tactic], 0 to [maxTacticFit]. Leaders suit any.
+int tacticFit(Iterable<PlayerCard> lineup, Tactic tactic) => min(
+  maxTacticFit,
+  lineup
+      .where(
+        (card) => card.style == tactic.style || card.style == PlayStyle.leader,
+      )
+      .length,
+);
+
+const maxTacticFit = 4;
+
+/// The tactic that suits a squad best.
+Tactic bestTactic(Iterable<PlayerCard> squad) => Tactic.values.reduce(
+  (a, b) => tacticFit(squad, b) > tacticFit(squad, a) ? b : a,
+);
 
 /// Every part of a team score, so the plan screen can show where it comes from.
 class TeamScore {
   const TeamScore({
     required this.average,
-    required this.chemistryPoints,
-    required this.tactic,
+    required this.bonds,
+    required this.fit,
+    required this.matchup,
     required this.keeper,
   });
 
-  static const maxChemistryPoints = 18;
+  /// More bonds than this add nothing, so chemistry never outweighs the
+  /// players themselves.
+  static const maxBonds = 6;
+
+  /// Points for each bond.
+  static const bondWeight = 0.5;
+  static const _fitWeight = 0.5;
+
+  /// The most that chemistry and a fitting tactic add together.
+  static const maxExtra = maxBonds * bondWeight + maxTacticFit * _fitWeight;
+
+  /// What a tactic gains against the one it beats. Kept small: this is the
+  /// only guess in the game.
+  static const matchupWeight = 0.5;
 
   /// Average overall after position penalties.
   final double average;
+  final int bonds;
 
-  /// 0-18, worth 0 to +4.
-  final int chemistryPoints;
+  /// 0 to [maxTacticFit], how well the tactic suits the players.
+  final int fit;
 
-  /// +1.5, 0 or -1.5. Zero while the opponent's tactic is unknown.
-  final double tactic;
+  /// 1, 0 or -1. Zero while the opponent's tactic is unknown.
+  final int matchup;
   final double keeper;
 
-  double get chemistry => chemistryPoints / maxChemistryPoints * 4;
+  double get chemistry => min(bonds, maxBonds) * bondWeight;
+  double get tactic => fit * _fitWeight + matchup * matchupWeight;
   double get total => average + chemistry + tactic + keeper;
 }
 
-TeamScore teamScore(TeamPlan plan, {Tactic? opponentTactic}) {
+/// [tired] holds the points tired players have lost.
+TeamScore teamScore(
+  TeamPlan plan, {
+  Tactic? opponentTactic,
+  Map<PlayerCard, int> tired = const {},
+}) {
   var sum = 0;
-  for (var i = 0; i < plan.lineup.length; i++) {
-    final card = plan.lineup[i];
+  for (final (i, card) in plan.lineup.indexed) {
     sum +=
-        card.overall - positionPenalty(card.position, plan.formation.slots[i]);
+        card.overall -
+        positionPenalty(card.position, plan.formation.slots[i]) -
+        (tired[card] ?? 0);
   }
   return TeamScore(
     average: sum / plan.lineup.length,
-    chemistryPoints: chemistryPoints(
-      plan.formation,
-      plan.lineup,
-    ).fold(0, (a, b) => a + b),
-    tactic: opponentTactic == null
+    bonds: bondsOf(plan.formation, plan.lineup).length,
+    fit: tacticFit(plan.lineup, plan.tactic),
+    matchup: opponentTactic == null
         ? 0
         : plan.tactic.beats == opponentTactic
-        ? 1.5
+        ? 1
         : opponentTactic.beats == plan.tactic
-        ? -1.5
+        ? -1
         : 0,
     keeper: plan.boosts
         .where((b) => b.against == null || b.against == opponentTactic)
@@ -89,37 +117,55 @@ TeamScore teamScore(TeamPlan plan, {Tactic? opponentTactic}) {
   );
 }
 
-/// Best formation and line-up for a squad. Used by the bot.
+/// Best players, formation and tactic of a squad. Used by the bot.
 TeamPlan bestPlan(
   List<PlayerCard> squad, {
-  Tactic tactic = Tactic.press,
   List<String> boostIds = const [],
+  Map<PlayerCard, int> tired = const {},
+  bool isAllOut = false,
 }) {
+  int fresh(PlayerCard card) => card.overall - (tired[card] ?? 0);
+
+  // The best players first, so a good plan is found early.
+  final cards = [...squad]..sort((a, b) => fresh(b).compareTo(fresh(a)));
+  final highest = fresh(cards.first);
   TeamPlan? best;
   var bestScore = double.negativeInfinity;
 
-  void place(Formation formation, List<PlayerCard> placed) {
-    if (placed.length == squad.length) {
+  void place(Formation formation, List<PlayerCard> placed, int sum) {
+    if (placed.length == Formation.teamSize) {
       final plan = TeamPlan(
         formation: formation,
         lineup: placed,
-        tactic: tactic,
+        tactic: bestTactic(placed),
         boostIds: boostIds,
+        isAllOut: isAllOut,
       );
-      final score = teamScore(plan).total;
+      final TeamScore(:total, :keeper) = teamScore(plan, tired: tired);
+      // The keeper is the same in every plan.
+      final score = total - keeper;
       if (score > bestScore) {
         best = plan;
         bestScore = score;
       }
       return;
     }
-    for (final card in squad) {
-      if (!placed.contains(card)) place(formation, [...placed, card]);
+    final slot = formation.slots[placed.length];
+    final open = Formation.teamSize - placed.length - 1;
+    for (final card in cards) {
+      if (placed.contains(card)) continue;
+      final next = sum + fresh(card) - positionPenalty(card.position, slot);
+      // Not even the best players in every open slot could make up for it.
+      final most =
+          (next + open * highest) / Formation.teamSize + TeamScore.maxExtra;
+      if (most > bestScore) {
+        place(formation, [...placed, card], next);
+      }
     }
   }
 
   for (final formation in Formation.values) {
-    place(formation, const []);
+    place(formation, const [], 0);
   }
   return best!;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/player_card.dart';
+import '../text.dart';
 import '../theme.dart';
 import 'player_portrait.dart';
 
@@ -42,19 +43,19 @@ class PlayerCardView extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: 140, child: _info()),
+                  SizedBox(width: 140, child: _info(context.text)),
                   Expanded(child: _portrait()),
                 ],
               ),
             ),
-            _nameBand(),
+            _nameBand(context.text),
           ],
         ),
       ),
     ),
   );
 
-  Widget _info() => Padding(
+  Widget _info(AppText text) => Padding(
     padding: const EdgeInsets.all(16),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -74,7 +75,7 @@ class PlayerCardView extends StatelessWidget {
             border: Border.all(color: FbdColors.accent, width: 1.5),
           ),
           child: Text(
-            card.style.label.toUpperCase(),
+            text.style(card.style),
             style: FbdText.labelM.copyWith(color: FbdColors.accent),
           ),
         ),
@@ -100,7 +101,7 @@ class PlayerCardView extends StatelessWidget {
     ),
   );
 
-  Widget _nameBand() => Container(
+  Widget _nameBand(AppText text) => Container(
     color: FbdColors.ink,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     child: Column(
@@ -115,7 +116,8 @@ class PlayerCardView extends StatelessWidget {
           ),
         ),
         Text(
-          'ATK ${card.atk} · PAS ${card.pas} · DEF ${card.def}',
+          '${text.attackShort} ${card.atk} · ${text.passShort} ${card.pas} · '
+          '${text.defenceShort} ${card.def}',
           style: FbdText.labelM.copyWith(color: FbdColors.paper),
         ),
       ],

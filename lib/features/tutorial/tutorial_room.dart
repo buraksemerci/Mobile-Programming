@@ -14,6 +14,9 @@ import '../../services/match_room.dart';
 /// What a lesson points at on the draft table.
 enum LessonTarget { card, timer, myTeam, raiseOne, raiseFive }
 
+/// What a lesson says; the words are in the language files.
+enum LessonText { card, bid, timer, coins, rival, jump, wait, free }
+
 /// A moment at which the draft stops to explain itself.
 class Lesson {
   const Lesson(
@@ -27,7 +30,7 @@ class Lesson {
     this.speed = 1,
   });
 
-  final String text;
+  final LessonText text;
   final LessonTarget target;
 
   /// Stops when [card] has been in [phase] for [afterMs], led by [leader].
@@ -66,14 +69,16 @@ class TutorialRoom implements MatchRoom {
   static const _engine = AuctionEngine();
   static const _stepMs = 16;
 
-  /// Cards that are bid for. The rest is dealt out, so both clubs have six.
+  /// Cards that are bid for. The rest is dealt out, until both squads are
+  /// full.
   static const _lessonCards = 3;
 
   /// The three cards of the lessons, then one for the rival and one for me in
-  /// turn until I have six; the last ones go to the rival.
+  /// turn until my squad is full; the last ones go to the rival.
   static const _pool = [
     'p001', 'p002', 'p043', //
-    'p116', 'p019', 'p076', 'p133', 'p021', 'p135', 'p025', 'p131', 'p129',
+    'p116', 'p019', 'p076', 'p133', 'p021', 'p135', 'p025', 'p052', //
+    'p131', 'p155', 'p129', 'p097', 'p046',
   ];
 
   /// When the rival opens the second card, and with how much.
@@ -82,14 +87,14 @@ class TutorialRoom implements MatchRoom {
 
   static const lessons = [
     Lesson(
-      'One card at a time',
+      LessonText.card,
       LessonTarget.card,
       card: 0,
       phase: AuctionPhase.opening,
       afterMs: 800,
     ),
     Lesson(
-      'Bid for him',
+      LessonText.bid,
       LessonTarget.raiseOne,
       card: 0,
       phase: AuctionPhase.opening,
@@ -97,7 +102,7 @@ class TutorialRoom implements MatchRoom {
       bid: 1,
     ),
     Lesson(
-      "No answer? He's yours",
+      LessonText.timer,
       LessonTarget.timer,
       card: 0,
       phase: AuctionPhase.bidding,
@@ -105,14 +110,14 @@ class TutorialRoom implements MatchRoom {
       speed: 3,
     ),
     Lesson(
-      '30 coins for 6 players',
+      LessonText.coins,
       LessonTarget.myTeam,
       card: 0,
       phase: AuctionPhase.sold,
-      afterMs: 1800,
+      afterMs: 1400,
     ),
     Lesson(
-      'Red: your rival leads',
+      LessonText.rival,
       LessonTarget.card,
       card: 1,
       phase: AuctionPhase.bidding,
@@ -120,7 +125,7 @@ class TutorialRoom implements MatchRoom {
       leader: Side.away,
     ),
     Lesson(
-      'Jump over him',
+      LessonText.jump,
       LessonTarget.raiseFive,
       card: 1,
       phase: AuctionPhase.bidding,
@@ -130,7 +135,7 @@ class TutorialRoom implements MatchRoom {
       speed: 3,
     ),
     Lesson(
-      'Not worth it? Just wait',
+      LessonText.wait,
       LessonTarget.card,
       card: 2,
       phase: AuctionPhase.opening,
@@ -138,7 +143,7 @@ class TutorialRoom implements MatchRoom {
       speed: 4,
     ),
     Lesson(
-      'Nobody bid: free',
+      LessonText.free,
       LessonTarget.card,
       card: 2,
       phase: AuctionPhase.sold,
@@ -166,6 +171,9 @@ class TutorialRoom implements MatchRoom {
   bool get canLeave => false;
 
   @override
+  ValueListenable<int?> get firstPlanAt => neverPlanned;
+
+  @override
   ValueListenable<Side?> get walkover => neverWalkover;
 
   @override
@@ -189,6 +197,9 @@ class TutorialRoom implements MatchRoom {
   @override
   Future<MatchResult> submitPlan(TeamPlan plan) =>
       throw UnsupportedError('The tutorial ends before the match');
+
+  @override
+  Future<MatchResult> submitHalfTimePlan(TeamPlan plan) => submitPlan(plan);
 
   @override
   void dispose() {
@@ -220,7 +231,8 @@ class TutorialRoom implements MatchRoom {
       now = _engine.bid(now, mySide.other, _rivalBid, _time);
     }
     if (!identical(now, before)) _state.value = now;
-    if (now.phase == AuctionPhase.finished) _timer.cancel();
+    // The clock runs on after the last card: the table clears by it.
+    if (now.phase == AuctionPhase.finished) return;
     _stopForLesson();
   }
 
@@ -250,8 +262,7 @@ class TutorialRoom implements MatchRoom {
     var side = mySide.other;
     for (final card in state.pool.skip(_lessonCards)) {
       final isFull =
-          picks.where((pick) => pick.side == side).length ==
-          AuctionEngine.squadSize;
+          picks.where((pick) => pick.side == side).length == state.squadSize;
       if (isFull) side = side.other;
       picks.add(DraftPick(card: card, side: side, price: 0, auto: true));
       side = side.other;

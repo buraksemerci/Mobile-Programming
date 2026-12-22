@@ -3,14 +3,23 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/haptics.dart';
+import '../../app/text.dart';
+import '../../app/stage.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/choice.dart';
 import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
+import '../../app/widgets/halo.dart';
+import '../../app/widgets/paper_scaffold.dart';
 import '../../core/models/club.dart';
 import '../../services/lobby.dart';
 import '../../services/room_link.dart';
 
-/// Play a friend: my room code to pass on, or theirs to type in.
+enum _Step { choose, create, join }
+
+/// Play a friend: one player opens a game and passes on its code, the other
+/// one joins with it.
 class LobbyScreen extends StatefulWidget {
   const LobbyScreen({
     super.key,
@@ -28,20 +37,39 @@ class LobbyScreen extends StatefulWidget {
 }
 
 class _LobbyScreenState extends State<LobbyScreen> {
+  final _stage = GlobalKey<StageState>();
+
+  /// The stage of the step on screen: a new one for each step, so its parts
+  /// come in.
+  var _stepStage = GlobalKey<StageState>();
+
+  /// The step's parts go to their edges, then the new step's come in.
+  Future<void> _switch(_Step step, [VoidCallback? also]) async {
+    if (step == _step) return;
+    await _stepStage.currentState?.leave();
+    if (!mounted) return;
+    setState(() {
+      _step = step;
+      _stepStage = GlobalKey<StageState>();
+      also?.call();
+    });
+  }
+
+  /// The whole screen goes to its edges.
+  Future<void> _leave() => Future.wait([
+    ?_stage.currentState?.leave(),
+    ?_stepStage.currentState?.leave(),
+  ]);
+
   static const _codeLength = 4;
 
   final _code = TextEditingController();
+  _Step _step = _Step.choose;
+  bool _isFinal = false;
   OpenRoom? _room;
-  JoinError? _openError;
-  JoinError? _joinError;
-  bool _isJoining = false;
+  JoinError? _error;
+  bool _isBusy = false;
   bool _isDone = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _open();
-  }
 
   @override
   void dispose() {
@@ -50,92 +78,207 @@ class _LobbyScreenState extends State<LobbyScreen> {
     super.dispose();
   }
 
+  Future<void> _back() async {
+    if (_step == _Step.choose) {
+      await _leave();
+      if (mounted) Navigator.pop(context);
+      return;
+    }
+    _room?.close();
+    _room = null;
+    await _switch(_Step.choose, () {
+      _error = null;
+      _isBusy = false;
+      _code.clear();
+    });
+  }
+
   void _start(RoomLink link) {
     if (_isDone || !mounted) {
       link.close();
       return;
     }
     _isDone = true;
-    HapticFeedback.heavyImpact();
-    widget.onMatch(link);
+    Haptics.heavy();
+    // The lobby clears before the match comes in.
+    unawaited(
+      _leave().then((_) {
+        if (mounted) widget.onMatch(link);
+      }),
+    );
   }
 
-  Future<void> _open() async {
-    setState(() => _openError = null);
+  Future<void> _create() async {
+    if (_step == _Step.create) {
+      setState(() => _error = null);
+    } else {
+      await _switch(_Step.create, () => _error = null);
+    }
+    if (!mounted) return;
     try {
-      final room = await widget.lobby.open(widget.club);
-      if (!mounted) {
+      final room = await widget.lobby.open(widget.club, isFinal: _isFinal);
+      if (!mounted || _step != _Step.create) {
         await room.close();
         return;
       }
       setState(() => _room = room);
-      unawaited(room.joined.then(_start));
+      unawaited(room.joined.then(_start, onError: _onMismatch));
     } on LobbyException catch (exception) {
-      if (mounted) setState(() => _openError = exception.error);
+      if (mounted) setState(() => _error = exception.error);
     }
+  }
+
+  void _onMismatch(Object error) {
+    if (!mounted || error is! LobbyException) return;
+    setState(() {
+      _room = null;
+      _error = error.error;
+    });
   }
 
   Future<void> _join(String code) async {
     setState(() {
-      _joinError = null;
-      _isJoining = code.length == _codeLength;
+      _error = null;
+      _isBusy = code.length == _codeLength;
     });
-    if (!_isJoining) return;
+    if (!_isBusy) return;
     try {
       _start(await widget.lobby.join(code, widget.club));
     } on LobbyException catch (exception) {
       if (!mounted) return;
       setState(() {
-        _joinError = exception.error;
-        _isJoining = false;
+        _error = exception.error;
+        _isBusy = false;
       });
     }
   }
 
+  String _message(JoinError error) => switch (error) {
+    JoinError.noRoom => context.text.errorNoRoom,
+    JoinError.full => context.text.errorFull,
+    JoinError.version => context.text.errorVersion,
+    JoinError.offline => context.text.errorOffline,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      minimum: const EdgeInsets.only(bottom: 16),
-      child: MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.2,
-        child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Transform.translate(
-                offset: const Offset(-12, 0),
-                child: FbdIconButton(
-                  'close',
-                  label: 'Close',
-                  onPressed: () => Navigator.pop(context),
+  Widget build(BuildContext context) => PopScope(
+    canPop: _step == _Step.choose,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _back();
+    },
+    child: PaperScaffold(
+      stageKey: _stage,
+      body: SafeArea(
+        minimum: const EdgeInsets.only(bottom: 16),
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.2,
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            children: [
+              StageSlide(
+                from: AxisDirection.up,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Transform.translate(
+                    offset: const Offset(-12, 0),
+                    child: FbdIconButton(
+                      'close',
+                      label: context.text.close,
+                      onPressed: _back,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 24),
-            _mine(),
-            const SizedBox(height: 40),
-            _theirs(),
-          ],
+              const SizedBox(height: 24),
+              Stage(
+                key: _stepStage,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...switch (_step) {
+                      _Step.choose => [
+                        for (final (i, part) in _choices().indexed)
+                          StageSlide(
+                            from: i.isEven
+                                ? AxisDirection.left
+                                : AxisDirection.right,
+                            delay: i * .04,
+                            child: part,
+                          ),
+                      ],
+                      _Step.create => [
+                        StageSlide(from: AxisDirection.right, child: _ticket()),
+                      ],
+                      _Step.join => [
+                        StageSlide(
+                          from: AxisDirection.left,
+                          child: _codeField(),
+                        ),
+                      ],
+                    },
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
   );
 
-  Widget _mine() => Container(
-    color: FbdColors.accent,
+  List<Widget> _choices() => [
+    SizedBox(
+      height: 64,
+      child: Row(
+        spacing: 8,
+        children: [
+          for (final isFinal in [false, true])
+            Expanded(
+              child: Choice(
+                isFinal ? context.text.finalMatch : context.text.normalMatch,
+                isSelected: _isFinal == isFinal,
+                onTap: () {
+                  Haptics.select();
+                  setState(() => _isFinal = isFinal);
+                },
+              ),
+            ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    FbdButton(
+      context.text.create,
+      icon: const FbdIcon('play', size: 40, color: FbdColors.paper),
+      onPressed: _create,
+    ),
+    const SizedBox(height: 40),
+    FbdButton(
+      context.text.join,
+      style: FbdButtonStyle.secondary,
+      onPressed: () => _switch(_Step.join),
+    ),
+  ];
+
+  Widget _ticket() => Container(
+    color: _isFinal ? FbdColors.ink : FbdColors.accent,
     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
     child: Column(
       spacing: 12,
       children: [
+        if (_isFinal)
+          Text(
+            context.text.finalMatch,
+            style: FbdText.titleL.copyWith(color: FbdColors.tierGold),
+          ),
         Text(
-          'YOUR CODE',
+          context.text.yourCode,
           style: FbdText.labelM.copyWith(color: FbdColors.paper),
         ),
         SizedBox(
           height: 100,
           child: Center(
-            child: switch ((_room, _openError)) {
+            child: switch ((_room, _error)) {
               (final room?, _) => FittedBox(
                 child: Text(
                   room.code,
@@ -146,10 +289,20 @@ class _LobbyScreenState extends State<LobbyScreen> {
                   ),
                 ),
               ),
-              (_, final error?) => FbdButton(
-                '${error.message} · retry',
-                style: FbdButtonStyle.tertiary,
-                onPressed: _open,
+              (_, final error?) => Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  Text(
+                    _message(error),
+                    style: FbdText.bodyS.copyWith(color: FbdColors.paper),
+                  ),
+                  FbdButton(
+                    context.text.retry,
+                    style: FbdButtonStyle.tertiary,
+                    onPressed: _create,
+                  ),
+                ],
               ),
               _ => const CircularProgressIndicator(color: FbdColors.paper),
             },
@@ -159,14 +312,17 @@ class _LobbyScreenState extends State<LobbyScreen> {
     ),
   );
 
-  Widget _theirs() {
-    OutlineInputBorder border(double width) => OutlineInputBorder(
+  Widget _codeField() {
+    // One colour: the frame is the field's own ink.
+    OutlineInputBorder border(double width) => const OutlineInputBorder(
       borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(color: FbdColors.ink, width: width),
+      borderSide: BorderSide(color: FbdColors.ink, width: 0),
     );
+    final error = _error;
     return TextField(
       controller: _code,
-      enabled: !_isJoining,
+      enabled: !_isBusy,
+      autofocus: true,
       onChanged: _join,
       autocorrect: false,
       enableSuggestions: false,
@@ -179,13 +335,18 @@ class _LobbyScreenState extends State<LobbyScreen> {
           (_, value) => value.copyWith(text: value.text.toUpperCase()),
         ),
       ],
-      style: FbdText.rating.copyWith(letterSpacing: 8, color: FbdColors.ink),
+      style: outlined(
+        FbdText.rating.copyWith(letterSpacing: 8, color: FbdColors.paper),
+        width: 8,
+      ),
+      cursorColor: FbdColors.accent,
       decoration: InputDecoration(
-        labelText: "Friend's code",
-        labelStyle: FbdText.bodyM.copyWith(color: FbdColors.textSecondary),
-        errorText: _joinError?.message,
+        labelText: context.text.friendCode,
+        labelStyle: FbdText.bodyM.copyWith(color: FbdColors.disabledText),
+        floatingLabelStyle: FbdText.labelM.copyWith(color: FbdColors.paper),
+        errorText: error == null ? null : _message(error),
         filled: true,
-        fillColor: FbdColors.raised,
+        fillColor: FbdColors.ink,
         enabledBorder: border(2),
         disabledBorder: border(2),
         focusedBorder: border(3),

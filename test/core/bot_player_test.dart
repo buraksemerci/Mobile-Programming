@@ -7,7 +7,7 @@ import 'package:football_blind_draft/core/draft/auction_engine.dart';
 import 'package:football_blind_draft/core/draft/auction_state.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
 import 'package:football_blind_draft/core/models/side.dart';
-import 'package:football_blind_draft/core/sim/match_simulator.dart';
+import 'package:football_blind_draft/core/sim/match_run.dart';
 
 void main() {
   const engine = AuctionEngine();
@@ -39,15 +39,26 @@ void main() {
         }
       }
       for (final side in Side.values) {
-        expect(state.squad(side), hasLength(6));
+        expect(state.squad(side), hasLength(8));
         expect(state.coins[side], greaterThanOrEqualTo(0));
         spent += 30 - state.coins[side]!;
       }
-      const MatchSimulator().simulate(
-        bots[Side.home]!.makePlan(state),
-        bots[Side.away]!.makePlan(state),
-        seed,
-      );
+      final plans = {
+        for (final side in Side.values) side: bots[side]!.makePlan(state),
+      };
+      final run = MatchRun(plans, seed);
+      final firstHalf = run.firstHalf();
+      final after = {
+        for (final side in Side.values)
+          side: bots[side]!.makeHalfTimePlan(state, plans[side]!, firstHalf),
+      };
+      for (final side in Side.values) {
+        expect(state.squad(side), containsAll(after[side]!.lineup));
+        final isFarBehind =
+            firstHalf.goals(side.other) - firstHalf.goals(side) >= 2;
+        expect(after[side]!.isAllOut, isFarBehind);
+      }
+      run.secondHalf(after);
     }
     printOnFailure('average spent: ${spent / 200}');
     expect(spent / 200, inInclusiveRange(10, 30));
@@ -77,7 +88,7 @@ void main() {
         }
       }
       double average(Side side) =>
-          state.squad(side).fold(0, (sum, card) => sum + card.overall) / 6;
+          state.squad(side).fold(0, (sum, card) => sum + card.overall) / 8;
       gap += average(Side.away) - average(Side.home);
     }
     printOnFailure('average lead of the bot: ${gap / drafts}');

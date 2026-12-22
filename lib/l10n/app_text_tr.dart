@@ -1,0 +1,351 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_text.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Turkish (`tr`).
+class AppTextTr extends AppText {
+  AppTextTr([String locale = 'tr']) : super(locale);
+
+  @override
+  String get tabPlay => 'OYNA';
+
+  @override
+  String get tabClub => 'KULÜP';
+
+  @override
+  String get tabMatches => 'MAÇLAR';
+
+  @override
+  String get tabRules => 'KURALLAR';
+
+  @override
+  String get play => 'OYNA';
+
+  @override
+  String get ticketNumber => 'NO.';
+
+  @override
+  String get playFriend => 'Arkadaşla oyna';
+
+  @override
+  String get practice => 'Bota karşı';
+
+  @override
+  String get wonShort => 'G';
+
+  @override
+  String get drawnShort => 'B';
+
+  @override
+  String get lostShort => 'M';
+
+  @override
+  String get played => 'MAÇ';
+
+  @override
+  String get won => 'GALİBİYET';
+
+  @override
+  String get drawn => 'BERABERE';
+
+  @override
+  String get lost => 'MAĞLUBİYET';
+
+  @override
+  String get editClub => 'Kulübü düzenle';
+
+  @override
+  String get noMatches => 'HENÜZ MAÇ YOK';
+
+  @override
+  String get penaltiesShort => 'PEN';
+
+  @override
+  String get yourClub => 'KULÜBÜN';
+
+  @override
+  String get clubName => 'Ad';
+
+  @override
+  String get clubCode => 'Kod';
+
+  @override
+  String get saveClub => 'Kulübü kaydet';
+
+  @override
+  String get ruleCoins => 'Bütün draft için para';
+
+  @override
+  String get ruleCards => 'Kart, tek tek açılır';
+
+  @override
+  String get rulePlayers => 'Her kulübe oyuncu';
+
+  @override
+  String get ruleSubstitutes => 'Yedek, devre arasında girer';
+
+  @override
+  String get ruleSeconds => 'Teklife cevap için saniye';
+
+  @override
+  String get ruleFree => 'Kimse istemezse ücret';
+
+  @override
+  String get free => 'BEDAVA';
+
+  @override
+  String get ready => 'Hazırım';
+
+  @override
+  String get skip => 'Geç';
+
+  @override
+  String get tap => 'DOKUN';
+
+  @override
+  String get press => 'Pres';
+
+  @override
+  String get possession => 'Pas oyunu';
+
+  @override
+  String get counter => 'Kontra';
+
+  @override
+  String get fast => 'HIZLI';
+
+  @override
+  String get technical => 'TEKNİK';
+
+  @override
+  String get physical => 'GÜÇLÜ';
+
+  @override
+  String get leader => 'LİDER';
+
+  @override
+  String get attackShort => 'HÜC';
+
+  @override
+  String get passShort => 'PAS';
+
+  @override
+  String get defenceShort => 'SAV';
+
+  @override
+  String get substitute => 'YEDEK';
+
+  @override
+  String get allOut => 'Yüklen';
+
+  @override
+  String get cameOn => 'GİRDİ';
+
+  @override
+  String get partPlayers => 'OYUNCU';
+
+  @override
+  String get partChemistry => 'KİMYA';
+
+  @override
+  String get partTactic => 'TAKTİK';
+
+  @override
+  String get wordInterception => 'PAS ARASI';
+
+  @override
+  String get wordBlock => 'BLOK';
+
+  @override
+  String get wordFoul => 'FAUL';
+
+  @override
+  String get wordClearance => 'UZAKLAŞTIRDI';
+
+  @override
+  String get wordPost => 'DİREK';
+
+  @override
+  String get wordCorner => 'KORNER';
+
+  @override
+  String get wordShot => 'ŞUT';
+
+  @override
+  String get goalShout => 'GOOOOOOL';
+
+  @override
+  String get ownGoalShort => 'K.K.';
+
+  @override
+  String get statShots => 'ŞUT';
+
+  @override
+  String get statPossession => 'TOPA SAHİP OLMA';
+
+  @override
+  String get statTackles => 'TOP KAPMA';
+
+  @override
+  String get statPasses => 'PAS';
+
+  @override
+  String get statCorners => 'KORNER';
+
+  @override
+  String get manOfTheMatch => 'MAÇIN ADAMI';
+
+  @override
+  String get rematch => 'Rövanş';
+
+  @override
+  String get pitch => 'Saha';
+
+  @override
+  String get kickOff => 'BAŞLADI';
+
+  @override
+  String get goal => 'GOL';
+
+  @override
+  String get saved => 'KURTARIŞ';
+
+  @override
+  String get wide => 'AUT';
+
+  @override
+  String get halfTime => 'DEVRE ARASI';
+
+  @override
+  String get extraTime => 'UZATMA';
+
+  @override
+  String get fullTime => 'MAÇ BİTTİ';
+
+  @override
+  String get youWin => 'KAZANDIN';
+
+  @override
+  String get youLose => 'KAYBETTİN';
+
+  @override
+  String get draw => 'BERABERE';
+
+  @override
+  String get home => 'Ana menü';
+
+  @override
+  String get playAgain => 'Tekrar oyna';
+
+  @override
+  String get create => 'Oyun kur';
+
+  @override
+  String get join => 'Katıl';
+
+  @override
+  String get normalMatch => 'MAÇ';
+
+  @override
+  String get finalMatch => 'FİNAL';
+
+  @override
+  String get yourCode => 'OYUN KODUN';
+
+  @override
+  String get friendCode => 'Arkadaşının kodu';
+
+  @override
+  String get errorNoRoom => 'Bu kodla oyun yok';
+
+  @override
+  String get errorFull => 'Bu oyun dolu';
+
+  @override
+  String get errorVersion => 'İkiniz de son sürüme güncelleyin';
+
+  @override
+  String get errorOffline => 'Bağlantı yok';
+
+  @override
+  String get retry => 'Tekrar dene';
+
+  @override
+  String get settings => 'AYARLAR';
+
+  @override
+  String get language => 'Dil';
+
+  @override
+  String get vibration => 'Titreşim';
+
+  @override
+  String get playTutorial => 'Eğitimi oyna';
+
+  @override
+  String get close => 'Kapat';
+
+  @override
+  String get leave => 'Çık';
+
+  @override
+  String get lessonCard => 'KARTLAR TEK TEK AÇILIR';
+
+  @override
+  String get lessonBid => 'TEKLİF VER';
+
+  @override
+  String get lessonTimer => 'CEVAP YOKSA SENİN';
+
+  @override
+  String get lessonCoins => '8 OYUNCUYA 30 PARA';
+
+  @override
+  String get lessonRival => 'KIRMIZI: RAKİP ÖNDE';
+
+  @override
+  String get lessonJump => 'ÜSTÜNE ÇIK';
+
+  @override
+  String get lessonWait => 'DEĞMEZSE BEKLE';
+
+  @override
+  String get lessonFree => 'İSTEYEN YOK: BEDAVA';
+
+  @override
+  String get lessonSwap => 'YERLERİNİ DEĞİŞTİR';
+
+  @override
+  String get lessonBench => 'DEVRE ARASINDA GİRERLER';
+
+  @override
+  String get lessonTactic => 'TAKIMINA UYANI SEÇ';
+
+  @override
+  String get lessonReady => 'KİLİTLE';
+
+  @override
+  String boost(String id, String name) {
+    String _temp0 = intl.Intl.selectLogic(id, {
+      'safe_hands': 'GÜVENLİ ELLER',
+      'sweeper': 'SÜPÜRÜCÜ',
+      'spot_reader': 'PENALTI KURDU',
+      'other': '$name',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String bid(int amount) {
+    return '$amount ver';
+  }
+
+  @override
+  String get draftDone => 'DRAFT TAMAMLANDI';
+
+  @override
+  String get searching => 'Rakip aranıyor';
+}

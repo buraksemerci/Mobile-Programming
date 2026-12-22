@@ -1,11 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart';
 
+import '../../app/haptics.dart';
 import '../../app/theme.dart';
-import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/table_view.dart';
 import '../../core/draft/auction_state.dart';
 import '../../services/match_room.dart';
@@ -38,23 +35,48 @@ class DraftScreen extends StatefulWidget {
 }
 
 class _DraftScreenState extends State<DraftScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _viewModel = DraftViewModel(widget.room);
+
+  /// 0 to 1 while the table is laid after the crests have met: the cards
+  /// are thrown on, the words and buttons slide in from their edges.
+  late final _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+    // The tutorial points at the table from its first moment.
+    value: widget.coach == null ? 0 : 1,
+  );
   late final Ticker _ticker;
   late AuctionState _felt = _viewModel.state;
-  Timer? _reveal;
+  bool _isOver = false;
+
+  /// When the last card was sold, on the shared clock.
+  int? _finishedAt;
 
   @override
   void initState() {
     super.initState();
     _viewModel.addListener(_feel);
-    _ticker = createTicker((_) => setState(() {}))..start();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _enter.forward();
+    });
+    _ticker = createTicker((_) {
+      setState(() {});
+      // Moves on by the shared clock, the same moment the table has cleared.
+      final at = _finishedAt;
+      if (at != null &&
+          !_isOver &&
+          widget.room.now() - at >= DraftScreen.revealMs) {
+        _isOver = true;
+        widget.onFinished();
+      }
+    })..start();
   }
 
   @override
   void dispose() {
-    _reveal?.cancel();
     _ticker.dispose();
+    _enter.dispose();
     _viewModel
       ..removeListener(_feel)
       ..dispose();
@@ -66,22 +88,20 @@ class _DraftScreenState extends State<DraftScreen>
     final before = _felt;
     final now = _felt = _viewModel.state;
     if (now.phase == AuctionPhase.finished) {
-      _ticker.stop();
-      setState(() {});
-      _reveal ??= Timer(
-        const Duration(milliseconds: DraftScreen.revealMs),
-        widget.onFinished,
-      );
+      if (_finishedAt == null) {
+        _finishedAt = widget.room.now();
+        Haptics.medium();
+      }
     } else if (now.phase == AuctionPhase.sold &&
         before.phase != AuctionPhase.sold) {
-      HapticFeedback.heavyImpact();
+      Haptics.heavy();
     } else if (now.leader != null && now.bid != before.bid) {
       if (_viewModel.lastRaise >= 5) {
-        HapticFeedback.heavyImpact();
+        Haptics.heavy();
       } else if (now.leader == _viewModel.me) {
-        HapticFeedback.mediumImpact();
+        Haptics.medium();
       } else {
-        HapticFeedback.lightImpact();
+        Haptics.light();
       }
     }
   }
@@ -95,29 +115,52 @@ class _DraftScreenState extends State<DraftScreen>
       if (!didPop && _viewModel.room.canLeave) _leave();
     },
     child: Scaffold(
-      body: TableView(
-        background: TableGlow(_viewModel),
-        builder: (context, size) => _table(size),
-      ),
+      body: TableView(builder: (context, size) => _table(context, size)),
     ),
   );
 
-  Widget _table(Size size) {
+  Widget _table(BuildContext context, Size size) {
     final layout = TableLayout(size, _viewModel.me);
+    final screen = TableScreen.of(context);
+    // Past the edge of the phone's screen until the table is laid.
+    Rect slid(Rect rect, double from, {required bool up}) {
+      final u = Curves.easeOutCubic.transform(
+        ((_enter.value - from) / .5).clamp(0.0, 1.0),
+      );
+      if (u == 1) return rect;
+      final away = up
+          ? screen.top - rect.bottom - 20
+          : screen.bottom - rect.top + 20;
+      return rect.shift(Offset(0, away * (1 - u)));
+    }
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned.fromRect(rect: layout.header, child: _header()),
+        Positioned.fromRect(
+          rect: slid(layout.header, .2, up: true),
+          child: _header(),
+        ),
         if (!_viewModel.isFinished) ...[
-          Positioned.fromRect(rect: layout.status, child: _status()),
           Positioned.fromRect(
-            rect: layout.bidBar,
+            rect: slid(layout.status, .35, up: false),
+            child: _status(),
+          ),
+          Positioned.fromRect(
+            rect: slid(layout.bidBar, .45, up: false),
             child: BidBar(viewModel: _viewModel, onBid: _viewModel.bid),
           ),
         ],
         Positioned.fill(
           child: IgnorePointer(
-            child: DraftTable(viewModel: _viewModel, layout: layout),
+            child: DraftTable(
+              viewModel: _viewModel,
+              layout: layout,
+              enter: _enter.value,
+              finishMs: _finishedAt == null
+                  ? 0
+                  : (widget.room.now() - _finishedAt!).toDouble(),
+            ),
           ),
         ),
         if (widget.coach case final coach?)
@@ -131,15 +174,6 @@ class _DraftScreenState extends State<DraftScreen>
       ? const SizedBox.shrink()
       : Row(
           children: [
-            if (_viewModel.room.canLeave)
-              Transform.translate(
-                offset: const Offset(-12, 0),
-                child: FbdIconButton(
-                  'close',
-                  label: 'Leave',
-                  onPressed: _leave,
-                ),
-              ),
             const Spacer(),
             Text(
               '${_viewModel.cardNumber} / ${_viewModel.cardCount}',

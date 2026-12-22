@@ -3,10 +3,13 @@ enum PitchLine { defence, midfield, attack }
 
 enum Position {
   cb('CB', PitchLine.defence),
-  fb('FB', PitchLine.defence),
-  dm('DM', PitchLine.midfield),
-  am('AM', PitchLine.midfield),
-  wg('WG', PitchLine.attack),
+  lb('LB', PitchLine.defence),
+  rb('RB', PitchLine.defence),
+  cdm('CDM', PitchLine.midfield),
+  cm('CM', PitchLine.midfield),
+  cam('CAM', PitchLine.midfield),
+  lw('LW', PitchLine.attack),
+  rw('RW', PitchLine.attack),
   st('ST', PitchLine.attack);
 
   const Position(this.label, this.line);
@@ -28,7 +31,8 @@ enum PlayStyle {
       this == other || this == leader || other == leader;
 }
 
-/// Strength band, also the card colour in the design system.
+/// How rare a card is, also its colour in the design system. The bands overlap:
+/// a good bronze is better than a weak silver, but never as good as a star.
 enum CardTier { gold, silver, bronze }
 
 class PlayerCard {
@@ -37,6 +41,7 @@ class PlayerCard {
     required this.name,
     required this.position,
     required this.style,
+    required this.tier,
     required this.overall,
     required this.def,
     required this.atk,
@@ -48,6 +53,7 @@ class PlayerCard {
     name: json['name'] as String,
     position: Position.values.byName(json['position'] as String),
     style: PlayStyle.values.byName(json['style'] as String),
+    tier: CardTier.values.byName(json['tier'] as String),
     overall: json['overall'] as int,
     def: json['def'] as int,
     atk: json['atk'] as int,
@@ -58,22 +64,18 @@ class PlayerCard {
   final String name;
   final Position position;
   final PlayStyle style;
+  final CardTier tier;
   final int overall;
   final int def;
   final int atk;
   final int pas;
-
-  CardTier get tier => overall >= 85
-      ? CardTier.gold
-      : overall >= 75
-      ? CardTier.silver
-      : CardTier.bronze;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'name': name,
     'position': position.name,
     'style': style.name,
+    'tier': tier.name,
     'overall': overall,
     'def': def,
     'atk': atk,

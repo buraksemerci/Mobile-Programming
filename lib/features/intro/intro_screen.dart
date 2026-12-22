@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/haptics.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/player_card_view.dart';
 import '../../app/widgets/table_surface.dart';
@@ -102,7 +103,7 @@ class _IntroScreenState extends State<IntroScreen>
   void _feel() {
     if (_felt < _hits.length && _ms >= _hits[_felt]) {
       _felt++;
-      HapticFeedback.heavyImpact();
+      Haptics.heavy();
     }
   }
 

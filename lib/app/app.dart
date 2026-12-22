@@ -9,6 +9,7 @@ import '../features/home/home_screen.dart';
 import '../features/intro/intro_screen.dart';
 import '../features/lobby/lobby_screen.dart';
 import '../features/match/match_flow.dart';
+import '../features/settings/settings_screen.dart';
 import '../features/team/club_screen.dart';
 import '../features/tutorial/tutorial_screen.dart';
 import '../services/bot_match_room.dart';
@@ -16,6 +17,10 @@ import '../services/game_store.dart';
 import '../services/lobby.dart';
 import '../services/match_room.dart';
 import '../services/online_match_room.dart';
+import 'haptics.dart';
+import 'stage.dart';
+import 'widgets/table_surface.dart';
+import 'text.dart';
 import 'theme.dart';
 
 class FootballBlindDraftApp extends StatelessWidget {
@@ -33,11 +38,31 @@ class FootballBlindDraftApp extends StatelessWidget {
   final Lobby? lobby;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: 'Football Blind Draft',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
-    home: _Start(players: players, store: store, lobby: lobby),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: store,
+    builder: (context, home) {
+      Haptics.isOn = store.hasVibration;
+      return MaterialApp(
+        title: 'Football Blind Draft',
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        locale: switch (store.language) {
+          null => null,
+          final code => Locale(code),
+        },
+        localizationsDelegates: AppText.localizationsDelegates,
+        supportedLocales: AppText.supportedLocales,
+        // One paper pitch under every screen; it never moves.
+        builder: (context, navigator) => Stack(
+          children: [
+            const Positioned.fill(child: TableSurface()),
+            ?navigator,
+          ],
+        ),
+        home: home,
+      );
+    },
+    child: _Start(players: players, store: store, lobby: lobby),
   );
 }
 
@@ -90,26 +115,35 @@ class _StartState extends State<_Start> {
     if (_store.club == null) return ClubScreen(onSaved: _store.saveClub);
     return HomeScreen(
       store: _store,
-      onPlay: () => Navigator.push(context, _matchRoute()),
+      // The ticket looks for a rival first; for now it always finds the bot.
+      onPlay: () => Navigator.push(context, _matchRoute(search: true)),
+      onPractice: () => Navigator.push(context, _matchRoute()),
       onFriend: switch (widget.lobby) {
         null => null,
         final lobby => () => Navigator.push(context, _lobbyRoute(lobby)),
       },
-      onTutorial: () => Navigator.push(
+      onSettings: () => Navigator.push(
         context,
-        MaterialPageRoute<void>(
-          builder: (context) => TutorialScreen(
-            players: widget.players,
-            club: _store.club,
-            onDone: () => Navigator.pop(context),
-          ),
+        StageRoute<void>(
+          (context) => SettingsScreen(store: _store, onTutorial: _openTutorial),
         ),
       ),
     );
   }
 
-  Route<void> _lobbyRoute(Lobby lobby) => MaterialPageRoute<void>(
-    builder: (context) => LobbyScreen(
+  void _openTutorial() => Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (context) => TutorialScreen(
+        players: widget.players,
+        club: _store.club,
+        onDone: () => Navigator.pop(context),
+      ),
+    ),
+  );
+
+  Route<void> _lobbyRoute(Lobby lobby) => StageRoute<void>(
+    (context) => LobbyScreen(
       lobby: lobby,
       club: _store.club!,
       onMatch: (link) => Navigator.pushReplacement(
@@ -124,7 +158,7 @@ class _StartState extends State<_Start> {
   );
 
   /// A match against the bot, for a club that does not wear my colours.
-  Route<void> _matchRoute() {
+  Route<void> _matchRoute({bool search = false}) {
     final club = _store.club!;
     final rivals = [
       for (final rival in botClubs)
@@ -138,6 +172,7 @@ class _StartState extends State<_Start> {
         clubs: {Side.home: club, Side.away: rival},
       ),
       again: _matchRoute,
+      searchMs: search ? 2500 + Random().nextInt(2500) : 0,
     );
   }
 
@@ -145,10 +180,10 @@ class _StartState extends State<_Start> {
     required Club rival,
     required MatchRoom Function() createRoom,
     required Route<void> Function() again,
-  }) => PageRouteBuilder<void>(
-    transitionsBuilder: (context, animation, _, child) =>
-        FadeTransition(opacity: animation, child: child),
-    pageBuilder: (context, _, _) => MatchFlow(
+    int searchMs = 0,
+  }) => StageRoute<void>(
+    (context) => MatchFlow(
+      searchMs: searchMs,
       store: _store,
       rival: rival,
       createRoom: createRoom,

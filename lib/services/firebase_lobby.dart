@@ -18,6 +18,18 @@ class FirebaseLobby implements Lobby {
 
   static const codeLength = 4;
 
+  /// Versions of the game with different rules never meet in a room.
+  static const root = 'v2';
+
+  /// Raised with every change to the rules of the game; both phones work out
+  /// the same match only with the same number.
+  static const version = 4;
+
+  static Map<String, dynamic> _clubJson(Club club) => {
+    ...club.toJson(),
+    'version': version,
+  };
+
   /// Without letters that are easily mistaken for another.
   static const _letters = 'ABCDEFGHJKLMNPRSTUVYZ';
   static const _timeout = Duration(seconds: 12);
@@ -53,22 +65,23 @@ class FirebaseLobby implements Lobby {
   }
 
   @override
-  Future<OpenRoom> open(Club club) async {
+  Future<OpenRoom> open(Club club, {required bool isFinal}) async {
     final session = await _connect();
     for (var attempt = 0; attempt < 5; attempt++) {
       final code = [
         for (var i = 0; i < codeLength; i++)
           _letters[_random.nextInt(_letters.length)],
       ].join();
-      final room = session.database.ref('rooms/$code');
+      final room = session.database.ref('$root/rooms/$code');
       try {
         await room
             .set({
               'host': session.uid,
-              'match': session.database.ref('plans').push().key,
+              'match': session.database.ref('$root/plans').push().key,
               'seed': _random.nextInt(1 << 32),
+              'final': isFinal,
               'createdAt': ServerValue.timestamp,
-              'clubs': {'home': club.toJson()},
+              'clubs': {'home': _clubJson(club)},
             })
             .timeout(_timeout);
       } on FirebaseException {
@@ -84,17 +97,20 @@ class FirebaseLobby implements Lobby {
   @override
   Future<RoomLink> join(String code, Club club) async {
     final session = await _connect();
-    final room = session.database.ref('rooms/$code');
+    final room = session.database.ref('$root/rooms/$code');
     try {
       final before = (await room.get().timeout(_timeout)).value;
       if (before is! Map) throw const LobbyException(JoinError.noRoom);
       if (before['guest'] != null || before['host'] == session.uid) {
         throw const LobbyException(JoinError.full);
       }
+      if (_versionOf(before, Side.home) != version) {
+        throw const LobbyException(JoinError.version);
+      }
       await room
           .update({
             'guest': session.uid,
-            'clubs/away': club.toJson(),
+            'clubs/away': _clubJson(club),
             'startsAt': ServerValue.timestamp,
           })
           .timeout(_timeout);
@@ -107,6 +123,9 @@ class FirebaseLobby implements Lobby {
     }
   }
 }
+
+Object? _versionOf(Map<Object?, Object?> room, Side side) =>
+    ((room['clubs']! as Map)[side.name] as Map)['version'];
 
 class _Session {
   const _Session(this.uid, this.database, this.clock);
@@ -122,7 +141,11 @@ class _FirebaseOpenRoom implements OpenRoom {
       if (event.snapshot.value == null) return;
       await _startsAt.cancel();
       final room = (await _room.get()).value! as Map;
-      _joined.complete(FirebaseRoomLink(_room, room, Side.home, clock));
+      if (_versionOf(room, Side.away) == FirebaseLobby.version) {
+        _joined.complete(FirebaseRoomLink(_room, room, Side.home, clock));
+      } else {
+        _joined.completeError(const LobbyException(JoinError.version));
+      }
     });
   }
 

@@ -1,11 +1,12 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:football_blind_draft/app/theme.dart';
+import 'package:football_blind_draft/features/plan/plan_controls.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
 import 'package:football_blind_draft/core/models/club.dart';
+import 'package:football_blind_draft/core/models/match_record.dart';
 import 'package:football_blind_draft/core/models/side.dart';
 import 'package:football_blind_draft/features/match/match_flow.dart';
 import 'package:football_blind_draft/features/match/match_screen.dart';
@@ -14,6 +15,8 @@ import 'package:football_blind_draft/features/plan/plan_screen.dart';
 import 'package:football_blind_draft/services/bot_match_room.dart';
 import 'package:football_blind_draft/services/game_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test_app.dart';
 
 void main() {
   final players = parsePlayers(
@@ -29,7 +32,7 @@ void main() {
     ('iPhone 17', const Size(402, 874)),
     ('small phone', const Size(360, 640)),
   ]) {
-    testWidgets('a match runs to the result by itself on a $name', (
+    testWidgets('a match against the bot runs to the result on a $name', (
       tester,
     ) async {
       tester.view.physicalSize = size;
@@ -39,9 +42,8 @@ void main() {
       final store = GameStore(await SharedPreferences.getInstance());
       await store.saveClub(club);
       await tester.pumpWidget(
-        MaterialApp(
-          theme: buildTheme(),
-          home: MatchFlow(
+        testApp(
+          MatchFlow(
             store: store,
             rival: botClubs.first,
             onAgain: () {},
@@ -55,18 +57,43 @@ void main() {
         ),
       );
 
-      // Nobody touches the phone: every stage has to end on its own.
-      for (final screen in [PlanScreen, MatchScreen, ResultScreen]) {
+      var plans = 0;
+      // Only the line-up waits for the player, twice; the rest ends on its own.
+      for (final screen in [
+        PlanScreen,
+        MatchScreen,
+        PlanScreen,
+        MatchScreen,
+        ResultScreen,
+      ]) {
         var steps = 0;
         while (find.byType(screen).evaluate().isEmpty) {
           expect(steps++, lessThan(3000), reason: 'stuck before $screen');
           await tester.pump(const Duration(milliseconds: 100));
         }
+        if (screen == PlanScreen) {
+          // The coach's screen comes in first.
+          for (var i = 0; i < 12; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
+          await tester.pump(const Duration(minutes: 3));
+          expect(find.byType(PlanScreen), findsOneWidget);
+          final isHalfTime = find.byType(AllOutSwitch).evaluate().isNotEmpty;
+          expect(isHalfTime, plans++ == 1);
+          if (isHalfTime) await tester.tap(find.byType(AllOutSwitch));
+          await tester.tap(find.byType(ReadyButton));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+        }
       }
       await tester.pump(const Duration(milliseconds: 500));
       expect(store.matches, hasLength(1));
-      final isWon = store.matches.single.isWon;
-      expect(find.text(isWon ? 'YOU WIN' : 'YOU LOSE'), findsOneWidget);
+      final title = switch (store.matches.single.outcome) {
+        Outcome.win => 'YOU WIN',
+        Outcome.draw => 'DRAW',
+        Outcome.loss => 'YOU LOSE',
+      };
+      expect(find.text(title), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
   }

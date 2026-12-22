@@ -3,32 +3,59 @@ import 'dart:math';
 
 import '../models/player_card.dart';
 
-const draftPoolSize = 12;
+/// Cards in a draft; each club gets half of them.
+const draftPoolSize = 16;
+const finalPoolSize = 18;
 
 List<PlayerCard> parsePlayers(String source) => [
   for (final json in jsonDecode(source) as List)
     PlayerCard.fromJson(json as Map<String, dynamic>),
 ];
 
-/// Draws the 12 cards of a draft: 3-5 per pitch line, 2-3 gold, 5-6 silver
-/// and 3-4 bronze. The same [seed] always gives the same pool.
-List<PlayerCard> generatePool(List<PlayerCard> players, int seed) {
-  final random = Random(seed);
+/// How many cards of each pitch line and of each tier a draft may have.
+const _mixes = {
+  draftPoolSize: (
+    lines: [
+      [5, 5, 6],
+      [5, 6, 5],
+      [6, 5, 5],
+      [4, 6, 6],
+      [6, 4, 6],
+      [6, 6, 4],
+    ],
+    tiers: [
+      [3, 7, 6],
+      [3, 8, 5],
+      [4, 7, 5],
+    ],
+  ),
+  finalPoolSize: (
+    lines: [
+      [6, 6, 6],
+      [5, 6, 7],
+      [5, 7, 6],
+      [6, 5, 7],
+      [6, 7, 5],
+      [7, 5, 6],
+      [7, 6, 5],
+    ],
+    tiers: [
+      [3, 9, 6],
+      [4, 8, 6],
+      [4, 9, 5],
+    ],
+  ),
+};
 
-  const lineMixes = [
-    [4, 4, 4],
-    [3, 4, 5],
-    [3, 5, 4],
-    [4, 3, 5],
-    [4, 5, 3],
-    [5, 3, 4],
-    [5, 4, 3],
-  ];
-  const tierMixes = [
-    [2, 6, 4],
-    [3, 5, 4],
-    [3, 6, 3],
-  ];
+/// Draws the cards of a draft. The same [seed] always gives the same pool.
+List<PlayerCard> generatePool(
+  List<PlayerCard> players,
+  int seed, {
+  bool isFinal = false,
+}) {
+  final random = Random(seed);
+  final (lines: lineMixes, tiers: tierMixes) =
+      _mixes[isFinal ? finalPoolSize : draftPoolSize]!;
   final lineMix = lineMixes[random.nextInt(lineMixes.length)];
   final tierMix = tierMixes[random.nextInt(tierMixes.length)];
 

@@ -2,6 +2,10 @@ import '../draft/auction_engine.dart';
 import '../draft/auction_state.dart';
 import '../models/side.dart';
 
+/// The bidding rules between two phones. The database rules allow the same
+/// time for a bid on its way.
+const onlineEngine = AuctionEngine(lateMs: 1000);
+
 /// One bid as it is kept in an online room. [at] is the server's time.
 class LoggedBid {
   const LoggedBid({
@@ -26,7 +30,7 @@ class LoggedBid {
 /// An online room only stores the bids. Both phones work out the same draft
 /// from them, and a bid that breaks the rules counts on neither.
 AuctionState replayBids(AuctionState start, Iterable<LoggedBid> bids, int now) {
-  const engine = AuctionEngine();
+  const engine = onlineEngine;
   final ordered = [...bids]
     ..sort((a, b) => a.card != b.card ? a.card - b.card : a.index - b.index);
   var state = start;

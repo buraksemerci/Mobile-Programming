@@ -1,95 +1,60 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'pitch_lines.dart';
 
 /// The table top: a football pitch printed on paper, with mown stripes, the
-/// pitch lines and halftone dots that thicken towards both ends.
+/// markings of the match pitch and the same small dots as its grass.
 class TableSurface extends StatelessWidget {
-  const TableSurface({super.key});
+  const TableSurface({super.key, this.area, this.inset = 8});
+
+  /// Where the pitch is printed; null for the whole screen. Outside it the
+  /// table is plain paper.
+  final Rect? area;
+
+  /// How far the touchlines lie inside [area].
+  final double inset;
 
   @override
-  Widget build(BuildContext context) => const RepaintBoundary(
+  Widget build(BuildContext context) => RepaintBoundary(
     child: CustomPaint(
-      painter: _PitchPainter(),
+      painter: _PitchPainter(area, inset),
       size: Size.infinite,
       isComplex: true,
+      willChange: area != null,
     ),
   );
 }
 
 class _PitchPainter extends CustomPainter {
-  const _PitchPainter();
+  const _PitchPainter(this.area, this.inset);
 
-  static const _stripes = 10;
+  final Rect? area;
+  final double inset;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = FbdColors.paper);
-
-    final stripeHeight = size.height / _stripes;
+  void paint(Canvas canvas, Size screen) {
+    canvas.drawRect(Offset.zero & screen, Paint()..color = FbdColors.paper);
+    final area = this.area ?? Offset.zero & screen;
+    final field = area.deflate(inset);
+    canvas
+      ..save()
+      ..clipRect(area);
+    // Ten stripes over the field, as on the match pitch, and on past its ends.
     final stripe = Paint()..color = FbdColors.sunken;
-    for (var i = 0; i < _stripes; i += 2) {
+    final height = field.height / 10;
+    for (var k = -2; k < 12; k += 2) {
       canvas.drawRect(
-        Rect.fromLTWH(0, i * stripeHeight, size.width, stripeHeight),
+        Rect.fromLTWH(area.left, field.top + k * height, area.width, height),
         stripe,
       );
     }
-
-    _halftone(canvas, size);
-
-    final line = Paint()
-      ..color = FbdColors.ink.withValues(alpha: 0.16)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5;
-    final field = (Offset.zero & size).deflate(8);
-    final center = field.center;
-    final boxWidth = field.width * 0.72;
-    canvas
-      ..drawRect(field, line)
-      ..drawLine(field.centerLeft, field.centerRight, line)
-      ..drawCircle(center, field.width * 0.46, line);
-    for (final isTop in [true, false]) {
-      final depth = field.height * 0.19;
-      final edge = isTop ? field.top : field.bottom - depth;
-      canvas.drawRect(
-        Rect.fromLTWH(center.dx - boxWidth / 2, edge, boxWidth, depth),
-        line,
-      );
-      final arc = Rect.fromCircle(
-        center: Offset(
-          center.dx,
-          isTop ? field.top + depth * 0.72 : field.bottom - depth * 0.72,
-        ),
-        radius: depth * 0.5,
-      );
-      // Only the part of the circle outside the penalty area.
-      const half = 0.977;
-      canvas.drawArc(
-        arc,
-        (isTop ? pi / 2 : -pi / 2) - half,
-        half * 2,
-        false,
-        line,
-      );
-    }
-  }
-
-  void _halftone(Canvas canvas, Size size) {
-    const step = 9.0;
-    final dot = Paint()..color = FbdColors.ink.withValues(alpha: 0.10);
-    final reach = size.height * 0.3;
-    for (var row = 0; row * step < reach; row++) {
-      final radius = 2.6 * (1 - row * step / reach);
-      for (var x = row.isEven ? 0.0 : step / 2; x < size.width; x += step) {
-        canvas
-          ..drawCircle(Offset(x, row * step), radius, dot)
-          ..drawCircle(Offset(x, size.height - row * step), radius, dot);
-      }
-    }
+    paintPitchDots(canvas, area, FbdColors.ink.withValues(alpha: 0.13));
+    paintPitchLines(canvas, field, FbdColors.ink.withValues(alpha: 0.16));
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_PitchPainter oldDelegate) => false;
+  bool shouldRepaint(_PitchPainter oldDelegate) =>
+      oldDelegate.area != area || oldDelegate.inset != inset;
 }

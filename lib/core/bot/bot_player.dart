@@ -1,11 +1,10 @@
 import 'dart:math';
 
-import '../draft/auction_engine.dart';
 import '../draft/auction_state.dart';
 import '../models/keeper_boost.dart';
 import '../models/side.dart';
-import '../models/tactic.dart';
 import '../models/team_plan.dart';
+import '../sim/match_result.dart';
 import '../sim/team_score.dart';
 
 /// A computer opponent for practice and for when the connection fails. It only
@@ -17,7 +16,7 @@ class BotPlayer {
   final Random _random;
 
   /// What a card is usually worth; only better ones are paid for.
-  static const _usualOverall = 77;
+  static const _usualOverall = 78;
 
   int _cardIndex = -1;
 
@@ -52,7 +51,7 @@ class BotPlayer {
     final gain = state.card.overall - _usualOverall;
     if (gain <= 0) return 0;
     final coins = state.coins[side]!;
-    final placesLeft = AuctionEngine.squadSize - state.squad(side).length;
+    final placesLeft = state.squadSize - state.squad(side).length;
     final cardsLeft = state.pool.length - state.cardIndex;
     // About half of the cards are worth paying for.
     final wanted = max(1, min(placesLeft, (cardsLeft / 2).ceil()));
@@ -67,8 +66,22 @@ class BotPlayer {
     ]..shuffle(_random);
     return bestPlan(
       state.squad(side),
-      tactic: Tactic.values[_random.nextInt(Tactic.values.length)],
       boostIds: boosts.take(KeeperBoost.equippedCount).toList(),
     );
   }
+
+  /// Takes tired players off, and risks everything when it is far behind.
+  TeamPlan makeHalfTimePlan(
+    AuctionState state,
+    TeamPlan firstHalf,
+    MatchResult score,
+  ) => bestPlan(
+    state.squad(side),
+    boostIds: firstHalf.boostIds,
+    tired: {
+      for (final card in state.squad(side))
+        card: tiredPoints(score.strength[card.id] ?? 1),
+    },
+    isAllOut: score.goals(side.other) - score.goals(side) >= 2,
+  );
 }

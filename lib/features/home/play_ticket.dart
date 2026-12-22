@@ -1,8 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
+import '../../app/text.dart';
+import '../../app/haptics.dart';
 import '../../app/theme.dart';
 
 /// The ticket into a match. Tapping it tears off the stub.
@@ -23,9 +24,12 @@ class _PlayTicketState extends State<PlayTicket>
   static const _height = 196.0;
   static const _stubWidth = 84.0;
 
+  /// How long the paper holds before it gives, as a share of the tear.
+  static const _gives = .42;
+
   late final _tear = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 450),
+    duration: const Duration(milliseconds: 900),
   );
 
   @override
@@ -34,71 +38,93 @@ class _PlayTicketState extends State<PlayTicket>
     super.dispose();
   }
 
+  /// The two halves are pulled apart; the paper holds, trembles and tears
+  /// along the perforation, and both halves fly off to their sides. The
+  /// match opens as it tears; the ticket is whole again on the way back.
   Future<void> _play() async {
     if (_tear.value > 0) return;
-    HapticFeedback.heavyImpact();
-    await _tear.forward().orCancel.catchError((_) {});
+    final tearing = _tear.forward().orCancel.catchError((_) {});
+    for (final ms in [0, 110, 220, 310]) {
+      Future<void>.delayed(Duration(milliseconds: ms), () {
+        if (mounted && _tear.isAnimating) Haptics.light();
+      });
+    }
+    await Future<void>.delayed(Duration(milliseconds: (900 * _gives).round()));
     if (!mounted) return;
+    Haptics.heavy();
     await widget.onTorn();
+    await tearing;
     if (mounted) _tear.value = 0;
   }
 
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    label: 'Play',
+    label: context.text.play,
     excludeSemantics: true,
     child: GestureDetector(
       onTap: _play,
       child: SizedBox(
         height: _height,
-        child: Row(
-          children: [
-            Expanded(
-              child: ClipPath(
-                clipper: const _Notches(isRight: true),
-                child: _main(),
-              ),
-            ),
-            AnimatedBuilder(
-              animation: _tear,
-              builder: (context, child) {
-                final fall = Curves.easeIn.transform(_tear.value);
-                return Opacity(
-                  opacity: 1 - fall,
+        child: AnimatedBuilder(
+          animation: _tear,
+          builder: (context, _) {
+            final t = _tear.value;
+            final isTorn = t >= _gives;
+            // Pulled: a few pixels, harder and harder, with a tremble.
+            final hold = (t / _gives).clamp(0.0, 1.0);
+            final pull = 7 * Curves.easeOutCubic.transform(hold);
+            final tremble = isTorn ? 0.0 : sin(t * 140) * 1.6 * hold;
+            // Torn: both halves fly off, turning.
+            final fly = Curves.easeInCubic.transform(
+              ((t - _gives) / (1 - _gives)).clamp(0.0, 1.0),
+            );
+            final width = MediaQuery.sizeOf(context).width;
+            return Row(
+              children: [
+                Expanded(
                   child: Transform.translate(
-                    offset: Offset(26, 120) * fall,
+                    offset: Offset(-pull - fly * width, tremble + fly * 40),
                     child: Transform.rotate(
-                      angle: -14 * pi / 180 * fall,
-                      child: child,
+                      angle: -.22 * fly + tremble * .004,
+                      child: ClipPath(
+                        clipper: _Notches(isRight: true, isTorn: isTorn),
+                        child: _main(context.text),
+                      ),
                     ),
                   ),
-                );
-              },
-              child: ClipPath(
-                clipper: const _Notches(isRight: false),
-                child: _stub(),
-              ),
-            ),
-          ],
+                ),
+                Transform.translate(
+                  offset: Offset(pull + fly * width * .7, -tremble + fly * 60),
+                  child: Transform.rotate(
+                    angle: .4 * fly - tremble * .004,
+                    child: ClipPath(
+                      clipper: _Notches(isRight: false, isTorn: isTorn),
+                      child: _stub(context.text),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     ),
   );
 
-  Widget _main() => Container(
+  Widget _main(AppText text) => Container(
     color: FbdColors.accent,
     alignment: Alignment.center,
     padding: const EdgeInsets.symmetric(horizontal: 16),
     child: FittedBox(
       child: Text(
-        'PLAY',
+        text.play,
         style: FbdText.timer.copyWith(color: FbdColors.paper),
       ),
     ),
   );
 
-  Widget _stub() => Container(
+  Widget _stub(AppText text) => Container(
     width: _stubWidth,
     color: FbdColors.accent,
     child: CustomPaint(
@@ -106,7 +132,10 @@ class _PlayTicketState extends State<PlayTicket>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Text('NO.', style: FbdText.labelM.copyWith(color: FbdColors.paper)),
+          Text(
+            text.ticketNumber,
+            style: FbdText.labelM.copyWith(color: FbdColors.paper),
+          ),
           Text(
             '${widget.number}',
             style: FbdText.titleL.copyWith(color: FbdColors.paper),
@@ -117,11 +146,13 @@ class _PlayTicketState extends State<PlayTicket>
   );
 }
 
-/// Half a hole at both ends of the tear line.
+/// Half a hole at both ends of the tear line; once torn, the edge along it
+/// is ragged, the teeth of one half fitting the other.
 class _Notches extends CustomClipper<Path> {
-  const _Notches({required this.isRight});
+  const _Notches({required this.isRight, this.isTorn = false});
 
   final bool isRight;
+  final bool isTorn;
 
   @override
   Path getClip(Size size) {
@@ -129,15 +160,28 @@ class _Notches extends CustomClipper<Path> {
     final holes = Path()
       ..addOval(Rect.fromCircle(center: Offset(x, 0), radius: 10))
       ..addOval(Rect.fromCircle(center: Offset(x, size.height), radius: 10));
-    return Path.combine(
-      PathOperation.difference,
-      Path()..addRect(Offset.zero & size),
-      holes,
-    );
+    var paper = Path()..addRect(Offset.zero & size);
+    if (isTorn) {
+      // Teeth of 3 to 6 px, the same on both halves.
+      final rag = Path()..moveTo(x, 0);
+      var y = 0.0, k = 0;
+      while (y < size.height) {
+        y = min(size.height, y + 5 + (k * 7) % 5);
+        final depth = 2.0 + (k * 13) % 4;
+        rag.lineTo(x + (k.isEven ? -depth : depth), y);
+        k++;
+      }
+      rag
+        ..lineTo(x + (isRight ? 20 : -20), size.height)
+        ..lineTo(x + (isRight ? 20 : -20), 0)
+        ..close();
+      paper = Path.combine(PathOperation.difference, paper, rag);
+    }
+    return Path.combine(PathOperation.difference, paper, holes);
   }
 
   @override
-  bool shouldReclip(_Notches oldClipper) => false;
+  bool shouldReclip(_Notches oldClipper) => oldClipper.isTorn != isTorn;
 }
 
 class _Perforation extends CustomPainter {
