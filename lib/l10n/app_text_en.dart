@@ -76,6 +76,27 @@ class AppTextEn extends AppText {
   String get saveClub => 'Save club';
 
   @override
+  String get designCrest => 'Design your crest';
+
+  @override
+  String get crestShape => 'SHAPE';
+
+  @override
+  String get crestPattern => 'PATTERN';
+
+  @override
+  String get crestColours => 'COLOURS';
+
+  @override
+  String get crestIcon => 'ICON';
+
+  @override
+  String get crestDone => 'Done';
+
+  @override
+  String get randomCrest => 'Random crest';
+
+  @override
   String get ruleCoins => 'Coins for the whole draft';
 
   @override

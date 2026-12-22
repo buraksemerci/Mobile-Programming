@@ -76,6 +76,27 @@ class AppTextTr extends AppText {
   String get saveClub => 'Kulübü kaydet';
 
   @override
+  String get designCrest => 'Armanı tasarla';
+
+  @override
+  String get crestShape => 'ŞEKİL';
+
+  @override
+  String get crestPattern => 'DESEN';
+
+  @override
+  String get crestColours => 'RENK';
+
+  @override
+  String get crestIcon => 'SİMGE';
+
+  @override
+  String get crestDone => 'Tamam';
+
+  @override
+  String get randomCrest => 'Rastgele arma';
+
+  @override
   String get ruleCoins => 'Bütün draft için para';
 
   @override
