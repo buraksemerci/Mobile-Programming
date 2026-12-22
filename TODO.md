@@ -11,7 +11,7 @@ The game is playable end to end on `main`. These are the last tasks before submi
 
 ## Tasks
 
-### F1 · Crest editor · Owner: ______
+### F1 · Crest editor · Owner: İlayda Sokur
 - [ ] F1.1 · Editor screen: shape, pattern, colours, icon and a random crest
 - [ ] F1.2 · Opens from the club screen; the crest is saved with the club
 - [ ] F1.3 · Tests
