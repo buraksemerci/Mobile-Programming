@@ -229,6 +229,48 @@ abstract class AppText {
   /// **'Save club'**
   String get saveClub;
 
+  /// No description provided for @designCrest.
+  ///
+  /// In en, this message translates to:
+  /// **'Design your crest'**
+  String get designCrest;
+
+  /// No description provided for @crestShape.
+  ///
+  /// In en, this message translates to:
+  /// **'SHAPE'**
+  String get crestShape;
+
+  /// No description provided for @crestPattern.
+  ///
+  /// In en, this message translates to:
+  /// **'PATTERN'**
+  String get crestPattern;
+
+  /// No description provided for @crestColours.
+  ///
+  /// In en, this message translates to:
+  /// **'COLOURS'**
+  String get crestColours;
+
+  /// No description provided for @crestIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'ICON'**
+  String get crestIcon;
+
+  /// No description provided for @crestDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get crestDone;
+
+  /// No description provided for @randomCrest.
+  ///
+  /// In en, this message translates to:
+  /// **'Random crest'**
+  String get randomCrest;
+
   /// No description provided for @ruleCoins.
   ///
   /// In en, this message translates to:

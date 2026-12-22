@@ -7,9 +7,11 @@ import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_button.dart';
+import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../app/widgets/paper_scaffold.dart';
 import '../../core/models/club.dart';
+import 'crest_screen.dart';
 
 /// S1 · found a club, or change it later: a name, a short code and one of the
 /// ready-made crests.
@@ -52,6 +54,15 @@ class _ClubScreenState extends State<ClubScreen> {
   });
 
   final _stage = GlobalKey<StageState>();
+
+  /// Opens the crest editor; its crest is kept only if it closes with one.
+  Future<void> _design() async {
+    FocusScope.of(context).unfocus();
+    final crest = await _stage.currentState?.open(
+      StageRoute<CrestDesign>((context) => CrestScreen(club: _club)),
+    );
+    if (crest != null && mounted) setState(() => _crest = crest);
+  }
 
   /// The screen clears before it closes.
   Future<void> _save() async {
@@ -142,6 +153,21 @@ class _ClubScreenState extends State<ClubScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 24),
+                    StageSlide(
+                      from: AxisDirection.left,
+                      delay: .18,
+                      child: FbdButton(
+                        context.text.designCrest,
+                        style: FbdButtonStyle.secondary,
+                        icon: const FbdIcon(
+                          'club',
+                          size: 40,
+                          color: FbdColors.paper,
+                        ),
+                        onPressed: _design,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -167,10 +193,10 @@ class _ClubScreenState extends State<ClubScreen> {
     required ValueChanged<String> onChanged,
     bool isCode = false,
   }) {
-    // One colour: an ink field, the frame its own ink.
-    OutlineInputBorder border(double width) => const OutlineInputBorder(
+    // One colour: an ink field without a frame, so the label stays inside.
+    const border = UnderlineInputBorder(
       borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(color: FbdColors.ink, width: 0),
+      borderSide: BorderSide.none,
     );
     return TextField(
       controller: controller,
@@ -197,8 +223,8 @@ class _ClubScreenState extends State<ClubScreen> {
         counterStyle: FbdText.labelS.copyWith(color: FbdColors.textSecondary),
         filled: true,
         fillColor: FbdColors.ink,
-        enabledBorder: border(2),
-        focusedBorder: border(3),
+        enabledBorder: border,
+        focusedBorder: border,
       ),
     );
   }
@@ -222,6 +248,7 @@ class _ClubScreenState extends State<ClubScreen> {
           color: isSelected ? FbdColors.ink : FbdColors.sunken,
           child: ClubCrest(
             Club(name: _cleanName, code: _code.text, crest: crest),
+            hasEdge: isSelected,
           ),
         ),
       ),

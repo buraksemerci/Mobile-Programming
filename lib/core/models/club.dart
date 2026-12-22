@@ -1,3 +1,5 @@
+import 'dart:math';
+
 enum CrestShape { shield, classic, round, diamond, banner }
 
 enum CrestPattern { solid, halves, stripes, sash }
@@ -35,10 +37,34 @@ class CrestDesign {
     CrestIcon.values.byName(json['icon'] as String),
   );
 
+  /// Each of the four parts at random.
+  factory CrestDesign.random(Random random) {
+    T pick<T>(List<T> values) => values[random.nextInt(values.length)];
+    return CrestDesign(
+      pick(CrestShape.values),
+      pick(CrestPattern.values),
+      pick(ClubKit.values),
+      pick(CrestIcon.values),
+    );
+  }
+
   final CrestShape shape;
   final CrestPattern pattern;
   final ClubKit kit;
   final CrestIcon icon;
+
+  /// The same crest with the given parts changed.
+  CrestDesign copyWith({
+    CrestShape? shape,
+    CrestPattern? pattern,
+    ClubKit? kit,
+    CrestIcon? icon,
+  }) => CrestDesign(
+    shape ?? this.shape,
+    pattern ?? this.pattern,
+    kit ?? this.kit,
+    icon ?? this.icon,
+  );
 
   Map<String, dynamic> toJson() => {
     'shape': shape.name,

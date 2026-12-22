@@ -11,10 +11,10 @@ The game is playable end to end on `main`. These are the last tasks before submi
 
 ## Tasks
 
-### F1 · Crest editor · Owner: ______
-- [ ] F1.1 · Editor screen: shape, pattern, colours, icon and a random crest
-- [ ] F1.2 · Opens from the club screen; the crest is saved with the club
-- [ ] F1.3 · Tests
+### F1 · Crest editor · Owner: İlayda Sokur
+- [x] F1.1 · Editor screen: shape, pattern, colours, icon and a random crest
+- [x] F1.2 · Opens from the club screen; the crest is saved with the club
+- [x] F1.3 · Tests
 
 ### F2 · Keeper boosts · Owner: ______
 - [ ] F2.1 · Boost screen: pick 3 of 20, locked ones show what they need
