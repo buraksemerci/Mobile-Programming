@@ -126,6 +126,7 @@
       }
     }
   },
+  "boostsDone": "Done",
   "@bid": {
     "placeholders": {
       "amount": {

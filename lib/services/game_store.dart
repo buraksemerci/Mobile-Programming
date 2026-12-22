@@ -13,7 +13,8 @@ class GameStore extends ChangeNotifier {
   GameStore(this._preferences)
     : _isTutorialDone = _preferences.getBool(_tutorialKey) ?? false,
       _language = _preferences.getString(_languageKey),
-      _hasVibration = _preferences.getBool(_vibrationKey) ?? true {
+      _hasVibration = _preferences.getBool(_vibrationKey) ?? true,
+      _boosts = _preferences.getStringList(_boostsKey) ?? const [] {
     if (_preferences.getString(_clubKey) case final source?) {
       _club = Club.fromJson(jsonDecode(source) as Map<String, dynamic>);
     }
@@ -28,6 +29,7 @@ class GameStore extends ChangeNotifier {
   static const _matchesKey = 'matches';
   static const _languageKey = 'language';
   static const _vibrationKey = 'vibration';
+  static const _boostsKey = 'boosts';
 
   final SharedPreferences _preferences;
 
@@ -35,6 +37,7 @@ class GameStore extends ChangeNotifier {
   Club? _club;
   String? _language;
   bool _hasVibration;
+  List<String> _boosts;
   late List<MatchRecord> _matches;
 
   bool get isTutorialDone => _isTutorialDone;
@@ -47,10 +50,40 @@ class GameStore extends ChangeNotifier {
   /// Newest first.
   List<MatchRecord> get matches => List.unmodifiable(_matches);
 
-  /// The boosts taken into a match. Fixed until they can be chosen.
-  List<String> get boostIds => [
-    for (final boost in keeperBoosts.take(KeeperBoost.equippedCount)) boost.id,
-  ];
+  /// Whether the player has unlocked [boost].
+  bool isUnlocked(KeeperBoost boost) =>
+      boost.isUnlocked(matches: _matches.length, wins: count(Outcome.win));
+
+  /// The three distinct unlocked boosts taken into a match, in saved order.
+  List<String> get boostIds {
+    final chosen = <String>[];
+    for (final id in _boosts) {
+      if (chosen.length == KeeperBoost.equippedCount) break;
+      if (chosen.contains(id)) continue;
+      final boost = _boostById(id);
+      if (boost != null && isUnlocked(boost)) chosen.add(id);
+    }
+    for (final boost in keeperBoosts) {
+      if (chosen.length == KeeperBoost.equippedCount) break;
+      if (!chosen.contains(boost.id) && isUnlocked(boost)) {
+        chosen.add(boost.id);
+      }
+    }
+    return chosen;
+  }
+
+  KeeperBoost? _boostById(String id) {
+    for (final boost in keeperBoosts) {
+      if (boost.id == id) return boost;
+    }
+    return null;
+  }
+
+  Future<void> saveBoosts(List<String> ids) {
+    _boosts = List.of(ids);
+    notifyListeners();
+    return _preferences.setStringList(_boostsKey, _boosts);
+  }
 
   int count(Outcome outcome) =>
       _matches.where((match) => match.outcome == outcome).length;

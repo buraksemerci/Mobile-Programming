@@ -787,6 +787,12 @@ abstract class AppText {
   /// **'Bid {amount}'**
   String bid(int amount);
 
+  /// No description provided for @boostsDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get boostsDone;
+
   /// Slides across the table when every card is sold.
   ///
   /// In en, this message translates to:

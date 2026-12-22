@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../services/game_store.dart';
+import '../keeper/boost_screen.dart';
 import 'club_tab.dart';
 import 'matches_tab.dart';
 import 'play_tab.dart';
@@ -102,6 +103,14 @@ class _HomeScreenState extends State<HomeScreen> {
                         final onFriend => () => _away(onFriend),
                       },
                       onClub: () => _open(HomeTab.club),
+                      onKeeper: () => _away(
+                        () => Navigator.push(
+                          context,
+                          StageRoute<void>(
+                            (context) => BoostScreen(store: widget.store),
+                          ),
+                        ),
+                      ),
                       onSettings: () => _away(widget.onSettings),
                     ),
                     HomeTab.club => ClubTab(store: widget.store),

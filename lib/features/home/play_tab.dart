@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/haptics.dart';
 import '../../app/text.dart';
 import '../../app/stage.dart';
 import '../../app/theme.dart';
@@ -8,11 +9,9 @@ import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../app/widgets/score_board.dart';
-import '../../app/widgets/player_portrait.dart';
-import '../../core/models/keeper.dart';
-import '../../core/models/keeper_boost.dart';
 import '../../core/models/match_record.dart';
 import '../../services/game_store.dart';
+import '../keeper/keeper_panel.dart';
 import 'play_ticket.dart';
 
 /// S3 · the club, the keeper and the ticket into the next match.
@@ -24,6 +23,7 @@ class PlayTab extends StatelessWidget {
     required this.onPractice,
     required this.onFriend,
     required this.onClub,
+    required this.onKeeper,
     required this.onSettings,
   });
 
@@ -36,6 +36,7 @@ class PlayTab extends StatelessWidget {
   /// Null while playing online is not set up.
   final VoidCallback? onFriend;
   final VoidCallback onClub;
+  final VoidCallback onKeeper;
   final VoidCallback onSettings;
 
   @override
@@ -74,7 +75,7 @@ class PlayTab extends StatelessWidget {
                   StageSlide(
                     from: AxisDirection.right,
                     delay: .08,
-                    child: _keeper(context.text),
+                    child: _keeper(),
                   ),
                 ],
               ),
@@ -203,95 +204,15 @@ class PlayTab extends StatelessWidget {
     ],
   );
 
-  Widget _keeper(AppText text) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 12,
-      children: [
-        Container(
-          width: 128,
-          decoration: BoxDecoration(
-            border: Border.all(color: FbdColors.ink, width: 2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              ClipRect(
-                child: Container(
-                  height: 80,
-                  color: FbdColors.tierSilver,
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    maxHeight: double.infinity,
-                    child: KeeperPortrait(kit: Kit.of(store.club!), width: 120),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  spacing: 6,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      '${Keeper.overall}',
-                      style: FbdText.titleL.copyWith(
-                        fontSize: 28,
-                        color: FbdColors.ink,
-                      ),
-                    ),
-                    Text(
-                      'GK',
-                      style: FbdText.titleM.copyWith(
-                        fontSize: 15,
-                        color: FbdColors.accent,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                color: FbdColors.ink,
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  nameUpperCase(Keeper.name),
-                  style: FbdText.titleM.copyWith(
-                    fontSize: 15,
-                    color: FbdColors.paper,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Column(
-            spacing: 6,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final id in store.boostIds)
-                Container(
-                  height: 48,
-                  color: FbdColors.ink,
-                  alignment: Alignment.centerLeft,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    text.boost(id, KeeperBoost.byId(id).name.toUpperCase()),
-                    style: outlined(
-                      FbdText.titleM.copyWith(
-                        fontSize: 15,
-                        color: FbdColors.paper,
-                      ),
-                      width: 4,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
+  Widget _keeper() => Semantics(
+    button: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        Haptics.select();
+        onKeeper();
+      },
+      child: KeeperPanel(club: store.club!, boostIds: store.boostIds),
     ),
   );
 }

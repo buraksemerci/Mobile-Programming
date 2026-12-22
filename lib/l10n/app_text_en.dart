@@ -365,6 +365,9 @@ class AppTextEn extends AppText {
   }
 
   @override
+  String get boostsDone => 'Done';
+
+  @override
   String get draftDone => 'DRAFT COMPLETE';
 
   @override

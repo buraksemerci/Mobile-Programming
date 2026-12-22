@@ -354,6 +354,23 @@ class AppTextTr extends AppText {
       'safe_hands': 'GÜVENLİ ELLER',
       'sweeper': 'SÜPÜRÜCÜ',
       'spot_reader': 'PENALTI KURDU',
+      'calm_feet': 'SAKİN AYAKLAR',
+      'cat_reflexes': 'KEDİ REFLEKSİ',
+      'long_arms': 'UZUN KOLLAR',
+      'patient': 'SABIRLI',
+      'long_throw': 'UZUN ATIŞ',
+      'line_dancer': 'ÇİZGİ DANSÇISI',
+      'loud_voice': 'GÜR SES',
+      'first_win': 'KAZANMA ALIŞKANLIĞI',
+      'high_claim': 'HAVA HÂKİMİ',
+      'second_wind': 'İKİNCİ NEFES',
+      'press_breaker': 'PRES KIRICI',
+      'last_man': 'SON ADAM',
+      'wall': 'DUVAR',
+      'ice_cold': 'BUZ GİBİ',
+      'fingertips': 'PARMAK UCU',
+      'commander': 'KOMUTAN',
+      'club_legend': 'KULÜP EFSANESİ',
       'other': '$name',
     });
     return '$_temp0';
@@ -363,6 +380,9 @@ class AppTextTr extends AppText {
   String bid(int amount) {
     return '$amount ver';
   }
+
+  @override
+  String get boostsDone => 'Tamam';
 
   @override
   String get draftDone => 'DRAFT TAMAMLANDI';

@@ -17,9 +17,9 @@ The game is playable end to end on `main`. These are the last tasks before submi
 - [x] F1.3 · Tests
 
 ### F2 · Keeper boosts · Owner: Emre Şahin Atak
-- [ ] F2.1 · Boost screen: pick 3 of 20, locked ones show what they need
-- [ ] F2.2 · The choice is saved and used in matches
-- [ ] F2.3 · Tests
+- [x] F2.1 · Boost screen: pick 3 of 20, locked ones show what they need
+- [x] F2.2 · The choice is saved and used in matches
+- [x] F2.3 · Tests
 
 ### F3 · Club statistics and match details · Owner: ______
 - [ ] F3.1 · Club tab: goals per match, clean sheets, best run, biggest win, last five

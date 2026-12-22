@@ -28,6 +28,9 @@ class KeeperBoost {
   final int unlockMatches;
   final int unlockWins;
 
+  /// Display points; the engine adds [score] at four times this weight.
+  int get keeperPoints => (score * 4).round();
+
   bool isUnlocked({required int matches, required int wins}) =>
       matches >= unlockMatches && wins >= unlockWins;
 
