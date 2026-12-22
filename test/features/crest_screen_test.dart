@@ -104,7 +104,6 @@ void main() {
     ) async {
       useScreen(tester, size);
       final semantics = tester.ensureSemantics();
-      addTearDown(semantics.dispose);
       Club? saved;
       await tester.pumpWidget(testApp(ClubScreen(onSaved: (c) => saved = c)));
       await tester.pump();
@@ -112,7 +111,17 @@ void main() {
 
       await tester.enterText(find.byType(TextField).first, 'Kuzey Boğaz SK');
       await tester.pump();
-      await tester.ensureVisible(find.text('DESIGN YOUR CREST'));
+      // On a small phone the button is below the screen and not built yet.
+      await tester.scrollUntilVisible(
+        find.text('DESIGN YOUR CREST'),
+        100,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       await tester.pump();
       await tester.tap(find.text('DESIGN YOUR CREST'));
       await settle(tester);
@@ -148,6 +157,7 @@ void main() {
           CrestIcon.values[2],
         ),
       );
+      semantics.dispose();
     });
   }
 
