@@ -78,7 +78,7 @@ class FirebaseLobby implements Lobby {
             .set({
               'host': session.uid,
               'match': session.database.ref('$root/plans').push().key,
-              'seed': _random.nextInt(1 << 32),
+              'seed': _random.nextInt(0x100000000),
               'final': isFinal,
               'createdAt': ServerValue.timestamp,
               'clubs': {'home': _clubJson(club)},

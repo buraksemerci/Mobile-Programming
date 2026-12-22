@@ -27,7 +27,7 @@ class BotMatchRoom implements MatchRoom {
     _bot = BotPlayer(mySide.other, random: _random);
     _state = ValueNotifier(
       _engine.start(
-        generatePool(players, _random.nextInt(1 << 32)),
+        generatePool(players, _random.nextInt(0x100000000)),
         Side.values[_random.nextInt(2)],
         now(),
       ),
@@ -44,7 +44,7 @@ class BotMatchRoom implements MatchRoom {
   late final ValueNotifier<AuctionState> _state;
   late final Timer _timer;
 
-  late final int _seed = _random.nextInt(1 << 32);
+  late final int _seed = _random.nextInt(0x100000000);
   late final MatchRun _run;
   late final MatchResult _firstHalf;
 
