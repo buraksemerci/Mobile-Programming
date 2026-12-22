@@ -16,7 +16,7 @@ The game is playable end to end on `main`. These are the last tasks before submi
 - [x] F1.2 · Opens from the club screen; the crest is saved with the club
 - [x] F1.3 · Tests
 
-### F2 · Keeper boosts · Owner: ______
+### F2 · Keeper boosts · Owner: Emre Şahin Atak
 - [ ] F2.1 · Boost screen: pick 3 of 20, locked ones show what they need
 - [ ] F2.2 · The choice is saved and used in matches
 - [ ] F2.3 · Tests
