@@ -46,6 +46,18 @@ class AppTextTr extends AppText {
   String get played => 'MAÇ';
 
   @override
+  String get goalsPerMatch => 'GOL / MAÇ';
+
+  @override
+  String get cleanSheets => 'GOL YEMEDEN';
+
+  @override
+  String get longestRun => 'EN UZUN SERİ';
+
+  @override
+  String get biggestWin => 'EN FARKLI';
+
+  @override
   String get won => 'GALİBİYET';
 
   @override

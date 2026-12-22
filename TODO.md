@@ -22,9 +22,9 @@ The game is playable end to end on `main`. These are the last tasks before submi
 - [x] F2.3 · Tests
 
 ### F3 · Club statistics and match details · Owner: Yakup Akarsu
-- [ ] F3.1 · Club tab: goals per match, clean sheets, best run, biggest win, last five
-- [ ] F3.2 · A past match opens with its scorers, star player and statistics
-- [ ] F3.3 · Tests
+- [x] F3.1 · Club tab: goals per match, clean sheets, best run, biggest win, last five
+- [x] F3.2 · A past match opens with its scorers, star player and statistics
+- [x] F3.3 · Tests
 
 ### F4 · Penalty shoot-out · Owner: ______
 - [ ] F4.1 · Shoot-out scene, kick by kick

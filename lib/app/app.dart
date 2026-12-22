@@ -115,6 +115,7 @@ class _StartState extends State<_Start> {
     if (_store.club == null) return ClubScreen(onSaved: _store.saveClub);
     return HomeScreen(
       store: _store,
+      players: widget.players,
       // The ticket looks for a rival first; for now it always finds the bot.
       onPlay: () => Navigator.push(context, _matchRoute(search: true)),
       onPractice: () => Navigator.push(context, _matchRoute()),

@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
 
+import '../../app/haptics.dart';
 import '../../app/text.dart';
 import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/halo.dart';
+import '../../app/widgets/outcome_medal.dart';
 import '../../app/widgets/score_board.dart';
 import '../../core/models/match_record.dart';
 import '../../services/game_store.dart';
 
 /// T2 · past matches, newest first.
 class MatchesTab extends StatelessWidget {
-  const MatchesTab({super.key, required this.store});
+  const MatchesTab({super.key, required this.store, required this.onOpen});
 
   final GameStore store;
+
+  /// Told the match with details that was tapped.
+  final ValueChanged<MatchRecord> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +37,24 @@ class MatchesTab extends StatelessWidget {
       itemBuilder: (context, index) => StageSlide(
         from: index.isEven ? AxisDirection.left : AxisDirection.right,
         delay: (index * .05).clamp(0, .4),
-        child: _row(matches[index], context.text),
+        child: _match(matches[index], context.text),
+      ),
+    );
+  }
+
+  /// A match with details is a button; an older one only a row.
+  Widget _match(MatchRecord match, AppText words) {
+    final row = _row(match, words);
+    if (!match.hasDetails) return row;
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          Haptics.select();
+          onOpen(match);
+        },
+        child: row,
       ),
     );
   }
@@ -40,11 +62,6 @@ class MatchesTab extends StatelessWidget {
   /// A match as a small board: the outcome and the rival's crest stick out
   /// of an ink bar, the score in outlined numbers.
   Widget _row(MatchRecord match, AppText words) {
-    final (letter, fill) = switch (match.outcome) {
-      Outcome.win => (words.wonShort, FbdColors.tierGold),
-      Outcome.draw => (words.drawnShort, FbdColors.textSecondary),
-      Outcome.loss => (words.lostShort, FbdColors.accent),
-    };
     return SizedBox(
       height: 74,
       child: Stack(
@@ -57,21 +74,7 @@ class MatchesTab extends StatelessWidget {
             height: 50,
             child: ColoredBox(color: FbdColors.ink),
           ),
-          Positioned(
-            left: 0,
-            top: 8,
-            child: Container(
-              width: 58,
-              height: 58,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: fill,
-                shape: BoxShape.circle,
-                border: Border.all(color: FbdColors.ink, width: 5),
-              ),
-              child: OutlinedNumber(letter, size: 26, outline: 7),
-            ),
-          ),
+          Positioned(left: 0, top: 8, child: OutcomeMedal(match.outcome)),
           Positioned(
             left: 66,
             top: 4,
@@ -121,6 +124,13 @@ class MatchesTab extends StatelessWidget {
                       ),
                   ],
                 ),
+                if (match.hasDetails)
+                  Text(
+                    '›',
+                    style: FbdText.titleM.copyWith(
+                      color: FbdColors.disabledText,
+                    ),
+                  ),
               ],
             ),
           ),

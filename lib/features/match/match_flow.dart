@@ -133,6 +133,8 @@ class _MatchFlowState extends State<MatchFlow> {
         penaltiesConceded: result.penaltyGoals(_me.other),
         isWon: result.winner == _me,
         playedAt: DateTime.now(),
+        mySide: _me,
+        result: result,
       ),
     );
   }

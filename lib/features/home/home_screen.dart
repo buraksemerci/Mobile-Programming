@@ -6,8 +6,11 @@ import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
+import '../../core/models/match_record.dart';
+import '../../core/models/player_card.dart';
 import '../../services/game_store.dart';
 import '../keeper/boost_screen.dart';
+import '../match/result_screen.dart';
 import 'club_tab.dart';
 import 'matches_tab.dart';
 import 'play_tab.dart';
@@ -24,9 +27,13 @@ class HomeScreen extends StatefulWidget {
     required this.onPractice,
     required this.onFriend,
     required this.onSettings,
+    this.players = const [],
   });
 
   final GameStore store;
+
+  /// Every card of the game, for the names in past matches.
+  final List<PlayerCard> players;
 
   /// Opens a match; completes when the player is back.
   final Future<void> Function() onPlay;
@@ -78,6 +85,26 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
+  /// A past match, on the screen it ended with.
+  Future<void> _openMatch(MatchRecord match) {
+    final me = match.mySide!;
+    return _away(
+      () => Navigator.push(
+        context,
+        StageRoute<void>(
+          (context) => ResultScreen(
+            clubs: {me: widget.store.club!, me.other: match.opponent},
+            me: me,
+            result: match.result!,
+            players: {for (final card in widget.players) card.id: card},
+            onAgain: null,
+            onHome: () => Navigator.pop(context),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
     maxScaleFactor: 1.2,
@@ -114,7 +141,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       onSettings: () => _away(widget.onSettings),
                     ),
                     HomeTab.club => ClubTab(store: widget.store),
-                    HomeTab.matches => MatchesTab(store: widget.store),
+                    HomeTab.matches => MatchesTab(
+                      store: widget.store,
+                      onOpen: _openMatch,
+                    ),
                     HomeTab.rules => const RulesTab(),
                   },
                 ),

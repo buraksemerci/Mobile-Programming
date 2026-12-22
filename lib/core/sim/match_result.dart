@@ -102,11 +102,31 @@ class StarPlayer {
     required this.saves,
   });
 
+  factory StarPlayer.fromJson(Map<String, dynamic> json) => StarPlayer(
+    id: json['id'] as String,
+    side: Side.values.byName(json['side'] as String),
+    rating: (json['rating'] as num).toDouble(),
+    goals: json['goals'] as int,
+    assists: json['assists'] as int,
+    tackles: json['tackles'] as int,
+    saves: json['saves'] as int,
+  );
+
   /// A card id, or the keeper of [side].
   final String id;
   final Side side;
   final double rating;
   final int goals, assists, tackles, saves;
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'side': side.name,
+    'rating': rating,
+    'goals': goals,
+    'assists': assists,
+    'tackles': tackles,
+    'saves': saves,
+  };
 }
 
 class MatchResult {
@@ -125,6 +145,28 @@ class MatchResult {
       for (var i = 0; i < 3; i++)
         MatchEvent(90, MatchEventType.goal, side: winner),
     ],
+  );
+
+  /// What [toJson] kept; there is no recording to replay.
+  factory MatchResult.fromJson(Map<String, dynamic> json) => MatchResult(
+    events: [
+      for (final goal in json['goals'] as List)
+        MatchEvent.fromJson(Map<String, dynamic>.from(goal as Map)),
+    ],
+    penalties: [
+      for (final kick in json['penalties'] as List)
+        PenaltyKick.fromJson(Map<String, dynamic>.from(kick as Map)),
+    ],
+    stats: {
+      for (final MapEntry(:key, :value) in (json['stats'] as Map).entries)
+        key as String: List<int>.from(value as List),
+    },
+    star: switch (json['star']) {
+      final Map<dynamic, dynamic> star => StarPlayer.fromJson(
+        Map<String, dynamic>.from(star),
+      ),
+      _ => null,
+    },
   );
 
   /// In playing order, from kick-off to full time, or to half time while the
@@ -174,4 +216,16 @@ class MatchResult {
         ? Side.home
         : Side.away;
   }
+
+  /// For the match history: the goals, not the other events. The recording
+  /// is far too large to keep on a phone.
+  Map<String, dynamic> toJson() => {
+    'goals': [
+      for (final event in events)
+        if (event.type == MatchEventType.goal) event.toJson(),
+    ],
+    'penalties': [for (final kick in penalties) kick.toJson()],
+    'stats': stats,
+    'star': star?.toJson(),
+  };
 }

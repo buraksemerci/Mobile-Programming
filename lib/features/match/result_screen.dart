@@ -36,7 +36,9 @@ class ResultScreen extends StatefulWidget {
   final Side me;
   final MatchResult result;
   final Map<String, PlayerCard> players;
-  final VoidCallback onAgain;
+
+  /// Null for a past match, which can only be closed.
+  final VoidCallback? onAgain;
   final VoidCallback onHome;
 
   @override
@@ -168,22 +170,25 @@ class _ResultScreenState extends State<ResultScreen>
                         children: [
                           Expanded(
                             child: FbdButton(
-                              context.text.home,
+                              widget.onAgain == null
+                                  ? context.text.close
+                                  : context.text.home,
                               style: FbdButtonStyle.secondary,
                               onPressed: widget.onHome,
                             ),
                           ),
-                          Expanded(
-                            child: FbdButton(
-                              context.text.rematch,
-                              icon: const FbdIcon(
-                                'play',
-                                size: 40,
-                                color: FbdColors.paper,
+                          if (widget.onAgain case final onAgain?)
+                            Expanded(
+                              child: FbdButton(
+                                context.text.rematch,
+                                icon: const FbdIcon(
+                                  'play',
+                                  size: 40,
+                                  color: FbdColors.paper,
+                                ),
+                                onPressed: onAgain,
                               ),
-                              onPressed: widget.onAgain,
                             ),
-                          ),
                         ],
                       ),
                     ),

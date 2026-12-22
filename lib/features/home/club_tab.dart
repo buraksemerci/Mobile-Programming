@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show NumberFormat;
 
 import '../../app/text.dart';
 import '../../app/stage.dart';
@@ -7,7 +8,9 @@ import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
+import '../../app/widgets/outcome_medal.dart';
 import '../../app/widgets/score_board.dart';
+import '../../core/models/club_stats.dart';
 import '../../core/models/match_record.dart';
 import '../../services/game_store.dart';
 import '../team/club_screen.dart';
@@ -83,32 +86,14 @@ class ClubTab extends StatelessWidget {
         StageSlide(
           from: AxisDirection.left,
           delay: .1,
-          child: SizedBox(
-            height: 84,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  top: 14,
-                  height: 56,
-                  child: ColoredBox(color: FbdColors.ink),
-                ),
-                Positioned.fill(
-                  child: Row(
-                    children: [
-                      _tile(store.matches.length, context.text.played),
-                      _tile(store.count(Outcome.win), context.text.won),
-                      _tile(store.count(Outcome.draw), context.text.drawn),
-                      _tile(store.count(Outcome.loss), context.text.lost),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          child: _bar([
+            ('${store.matches.length}', context.text.played),
+            ('${store.count(Outcome.win)}', context.text.won),
+            ('${store.count(Outcome.draw)}', context.text.drawn),
+            ('${store.count(Outcome.loss)}', context.text.lost),
+          ]),
         ),
+        if (store.matches.isNotEmpty) ..._past(context),
         const SizedBox(height: 28),
         StageSlide(
           from: AxisDirection.down,
@@ -134,20 +119,86 @@ class ClubTab extends StatelessWidget {
     );
   }
 
-  /// A count that sticks out of the bar, with its word under it.
-  Widget _tile(int count, String label) => Expanded(
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+  /// The past in numbers and the last five matches, the newest at the right.
+  List<Widget> _past(BuildContext context) {
+    final stats = ClubStats.of(store.matches);
+    final goals = NumberFormat('0.0', context.text.localeName);
+    return [
+      const SizedBox(height: 14),
+      StageSlide(
+        from: AxisDirection.right,
+        delay: .15,
+        child: _bar([
+          (goals.format(stats.goalsPerMatch), context.text.goalsPerMatch),
+          ('${stats.cleanSheets}', context.text.cleanSheets),
+          ('${stats.longestRun}', context.text.longestRun),
+          (
+            switch (stats.biggestWin) {
+              (final scored, final conceded) => '$scored–$conceded',
+              null => '–',
+            },
+            context.text.biggestWin,
+          ),
+        ]),
+      ),
+      const SizedBox(height: 18),
+      StageSlide(
+        from: AxisDirection.left,
+        delay: .2,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 10,
+          children: [
+            for (final outcome in stats.form) OutcomeMedal(outcome, size: 48),
+          ],
+        ),
+      ),
+    ];
+  }
+
+  /// Numbers that stick out of an ink bar, each with its word under it.
+  Widget _bar(List<(String, String)> tiles) => SizedBox(
+    height: 84,
+    child: Stack(
+      clipBehavior: Clip.none,
       children: [
-        OutlinedNumber('$count', size: 38, outline: 9),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: FbdText.labelS.copyWith(color: FbdColors.disabledText),
+        const Positioned(
+          left: 0,
+          right: 0,
+          top: 14,
+          height: 56,
+          child: ColoredBox(color: FbdColors.ink),
+        ),
+        Positioned.fill(
+          child: Row(
+            children: [
+              for (final (number, label) in tiles) _tile(number, label),
+            ],
           ),
         ),
       ],
+    ),
+  );
+
+  Widget _tile(String number, String label) => Expanded(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: OutlinedNumber(number, size: 38, outline: 9),
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: FbdText.labelS.copyWith(color: FbdColors.disabledText),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

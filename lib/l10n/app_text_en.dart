@@ -46,6 +46,18 @@ class AppTextEn extends AppText {
   String get played => 'PLAYED';
 
   @override
+  String get goalsPerMatch => 'GOALS / MATCH';
+
+  @override
+  String get cleanSheets => 'CLEAN SHEETS';
+
+  @override
+  String get longestRun => 'BEST RUN';
+
+  @override
+  String get biggestWin => 'BIGGEST WIN';
+
+  @override
   String get won => 'WON';
 
   @override

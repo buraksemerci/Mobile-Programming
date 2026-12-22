@@ -169,6 +169,30 @@ abstract class AppText {
   /// **'PLAYED'**
   String get played;
 
+  /// No description provided for @goalsPerMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'GOALS / MATCH'**
+  String get goalsPerMatch;
+
+  /// No description provided for @cleanSheets.
+  ///
+  /// In en, this message translates to:
+  /// **'CLEAN SHEETS'**
+  String get cleanSheets;
+
+  /// No description provided for @longestRun.
+  ///
+  /// In en, this message translates to:
+  /// **'BEST RUN'**
+  String get longestRun;
+
+  /// No description provided for @biggestWin.
+  ///
+  /// In en, this message translates to:
+  /// **'BIGGEST WIN'**
+  String get biggestWin;
+
   /// No description provided for @won.
   ///
   /// In en, this message translates to:
