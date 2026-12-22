@@ -21,7 +21,7 @@ The game is playable end to end on `main`. These are the last tasks before submi
 - [x] F2.2 · The choice is saved and used in matches
 - [x] F2.3 · Tests
 
-### F3 · Club statistics and match details · Owner: ______
+### F3 · Club statistics and match details · Owner: Yakup Akarsu
 - [ ] F3.1 · Club tab: goals per match, clean sheets, best run, biggest win, last five
 - [ ] F3.2 · A past match opens with its scorers, star player and statistics
 - [ ] F3.3 · Tests
