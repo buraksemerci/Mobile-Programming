@@ -26,7 +26,7 @@ The game is playable end to end on `main`. These are the last tasks before submi
 - [x] F3.2 · A past match opens with its scorers, star player and statistics
 - [x] F3.3 · Tests
 
-### F4 · Penalty shoot-out · Owner: ______
+### F4 · Penalty shoot-out · Owner: Behlül Kendirli
 - [ ] F4.1 · Shoot-out scene, kick by kick
 - [ ] F4.2 · Stand-alone preview (`tool/penalties.dart`)
 - [ ] F4.3 · Tests
