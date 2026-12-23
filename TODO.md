@@ -27,9 +27,9 @@ The game is playable end to end on `main`. These are the last tasks before submi
 - [x] F3.3 · Tests
 
 ### F4 · Penalty shoot-out · Owner: Behlül Kendirli
-- [ ] F4.1 · Shoot-out scene, kick by kick
-- [ ] F4.2 · Stand-alone preview (`tool/penalties.dart`)
-- [ ] F4.3 · Tests
+- [x] F4.1 · Shoot-out scene, kick by kick
+- [x] F4.2 · Stand-alone preview (`tool/penalties.dart`)
+- [x] F4.3 · Tests
 
 ### F5 · Sound, final pass and submission · Owner: Kadir Burak Semerci
 - [ ] F5.1 · Sound effects and music

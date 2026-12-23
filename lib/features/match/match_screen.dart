@@ -18,6 +18,8 @@ import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/sim/engine/match_engine.dart';
 import '../../core/sim/match_result.dart';
+import 'penalty_kicks.dart';
+import 'penalty_shootout.dart';
 import 'pitch_painter.dart';
 import 'replay.dart';
 
@@ -70,7 +72,7 @@ class MatchScreen extends StatefulWidget {
 
 /// Lengths of the parts around the play, in milliseconds.
 const _introMs = 3700.0, _breakMs = 2200.0;
-const _kickMs = 900.0, _endMs = 1800.0;
+const _endMs = 1800.0;
 
 /// Half time, after the whistle: the rival's grass comes to the middle, both
 /// grasses part, the numbers pass by, the paper pitch grows.
@@ -89,6 +91,7 @@ class _MatchScreenState extends State<MatchScreen>
   bool _isDone = false;
   int _goalsFelt = 0;
   int _whistlesFelt = 0;
+  int _kicksFelt = 0;
 
   Side get _me => widget.me;
   PitchTheme get _theme => PitchTheme.byIndex(widget.clubs[_me]!.pitch);
@@ -112,9 +115,13 @@ class _MatchScreenState extends State<MatchScreen>
 
   double get _totalMs =>
       _playEnd +
-      (widget.isHalfTime
-          ? _growAt + _growMs
-          : widget.result.penalties.length * _kickMs + _endMs);
+      (widget.isHalfTime ? _growAt + _growMs : _penaltiesMs + _endMs);
+
+  /// The shoot-out after the last whistle; none in most matches.
+  double get _penaltiesMs {
+    final kicks = widget.result.penalties.length;
+    return kicks == 0 ? 0 : PenaltyClock.lengthMs(kicks);
+  }
 
   /// Screen time of every goal of this screen, with the side that scored.
   late final List<(double, Side)> _goals = [
@@ -194,6 +201,13 @@ class _MatchScreenState extends State<MatchScreen>
     if (whistles > _whistlesFelt) {
       _whistlesFelt = whistles;
       Haptics.medium();
+    }
+    final kicks = widget.result.penalties;
+    if (kicks.isNotEmpty && !widget.isHalfTime && _ms > _playEnd) {
+      final decided = PenaltyClock.decided(_ms - _playEnd, kicks.length);
+      while (_kicksFelt < decided) {
+        kicks[_kicksFelt++].scored ? Haptics.heavy() : Haptics.medium();
+      }
     }
   }
 
@@ -286,6 +300,20 @@ class _MatchScreenState extends State<MatchScreen>
                 bottom: 0,
                 child: Opacity(opacity: 1 - grow, child: _scorers()),
               ),
+              if (_ms > _playEnd &&
+                  widget.result.penalties.isNotEmpty &&
+                  !widget.isHalfTime)
+                Positioned.fromRect(
+                  rect: geometry.rect.inflate(PitchGeometry.rim),
+                  child: PenaltyShootout(
+                    clubs: widget.clubs,
+                    me: _me,
+                    kicks: widget.result.penalties,
+                    players: widget.players,
+                    theme: _theme,
+                    ms: _ms - _playEnd,
+                  ),
+                ),
               Positioned.fill(
                 child: IgnorePointer(
                   child: CustomPaint(
@@ -818,7 +846,7 @@ class _BallIcon extends CustomPainter {
 }
 
 /// What runs over everything: the whistle, my goal across the whole screen, a
-/// short goal against me, the half-time numbers and the penalties.
+/// short goal against me and the half-time numbers.
 class _Overlay extends CustomPainter {
   _Overlay(this.s, this.geometry, this.text, this.direction);
 
@@ -869,9 +897,6 @@ class _Overlay extends CustomPainter {
       }
     }
     if (s.widget.isHalfTime) _stats(canvas, ms - s._playEnd);
-    if (!s.widget.isHalfTime && s.widget.result.penalties.isNotEmpty) {
-      _penalties(canvas, ms - s._playEnd);
-    }
   }
 
   /// White on the pitch, the club's colour beside it, from right to left.
@@ -927,58 +952,6 @@ class _Overlay extends CustomPainter {
           (1 - ease((at - i * 110) / 520, Curves.easeOutCubic)) * width -
           ease((at - 2500 - i * 110) / 450, Curves.easeInCubic) * width,
     );
-  }
-
-  void _penalties(Canvas canvas, double t) {
-    final shown = (t / _kickMs).floor().clamp(0, 99);
-    final kicks = s.widget.result.penalties.take(shown).toList();
-    final r = geometry.rect;
-    final box = Rect.fromCenter(
-      center: r.center,
-      width: r.width - 20,
-      height: 110,
-    );
-    canvas
-      ..drawRect(box, Paint()..color = FbdColors.paper)
-      ..drawRect(
-        box,
-        Paint()
-          ..color = FbdColors.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    for (final (row, side) in [s._me, s._me.other].indexed) {
-      final colour = side == s._me ? FbdColors.ink : FbdColors.accent;
-      final mine = [
-        for (final k in kicks)
-          if (k.side == side) k,
-      ];
-      for (final (i, k) in mine.indexed) {
-        final c = Offset(box.left + 30 + i * 32, box.top + 32 + row * 46);
-        canvas
-          ..drawCircle(
-            c,
-            13,
-            Paint()..color = k.scored ? colour : FbdColors.raised,
-          )
-          ..drawCircle(
-            c,
-            13,
-            Paint()
-              ..color = colour
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2.5,
-          );
-        if (!k.scored) {
-          final l = Paint()
-            ..color = colour
-            ..strokeWidth = 2.5;
-          canvas
-            ..drawLine(c + const Offset(-5, -5), c + const Offset(5, 5), l)
-            ..drawLine(c + const Offset(5, -5), c + const Offset(-5, 5), l);
-        }
-      }
-    }
   }
 
   @override
