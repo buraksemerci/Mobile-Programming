@@ -8,6 +8,7 @@ import '../../app/widgets/player_portrait.dart';
 import '../../core/models/club.dart';
 import '../../core/models/keeper.dart';
 import '../../core/models/keeper_boost.dart';
+import '../pack/pack_view.dart';
 
 /// The goalkeeper card beside the three equipped boost slots.
 class KeeperPanel extends StatelessWidget {
@@ -17,10 +18,18 @@ class KeeperPanel extends StatelessWidget {
     required this.boostIds,
     this.openSlot,
     this.onSlot,
+    this.look,
+    this.levels = const {},
   });
 
   final Club club;
   final List<String> boostIds;
+
+  /// Levels above the first, by boost.
+  final Map<String, int> levels;
+
+  /// The keeper the player has made.
+  final KeeperLook? look;
 
   /// Index of the slot being replaced, highlighted in gold.
   final int? openSlot;
@@ -52,7 +61,11 @@ class KeeperPanel extends StatelessWidget {
                     child: OverflowBox(
                       alignment: Alignment.topCenter,
                       maxHeight: double.infinity,
-                      child: KeeperPortrait(kit: Kit.of(club), width: 120),
+                      child: KeeperPortrait(
+                        kit: Kit.of(club),
+                        width: 120,
+                        face: look?.face,
+                      ),
                     ),
                   ),
                 ),
@@ -90,7 +103,7 @@ class KeeperPanel extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      nameUpperCase(Keeper.name),
+                      nameUpperCase(look?.name ?? Keeper.name),
                       style: FbdText.titleM.copyWith(
                         fontSize: 15,
                         color: FbdColors.paper,
@@ -118,6 +131,21 @@ class KeeperPanel extends StatelessWidget {
 
   Widget _slot(AppText text, int index, String id) {
     final isOpen = index == openSlot;
+    final boost = KeeperBoost.byId(id);
+    final color = isOpen ? FbdColors.ink : FbdColors.paper;
+    final name = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        text.boost(id, boost.name.toUpperCase()),
+        style: isOpen
+            ? FbdText.titleM.copyWith(fontSize: 16, color: color)
+            : outlined(
+                FbdText.titleM.copyWith(fontSize: 15, color: color),
+                width: 4,
+              ),
+      ),
+    );
     final tile = AnimatedContainer(
       key: ValueKey('slot-$index'),
       duration: const Duration(milliseconds: 160),
@@ -125,17 +153,39 @@ class KeeperPanel extends StatelessWidget {
       color: isOpen ? FbdColors.tierGold : FbdColors.ink,
       alignment: Alignment.centerLeft,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(
-          text.boost(id, KeeperBoost.byId(id).name.toUpperCase()),
-          style: outlined(
-            FbdText.titleM.copyWith(fontSize: 15, color: FbdColors.paper),
-            width: 4,
-          ),
-        ),
-      ),
+      child: onSlot == null
+          ? name
+          : Row(
+              spacing: 8,
+              children: [
+                SlotNumber(index, isOpen: isOpen),
+                // A new boost drops into the slot it was chosen for.
+                Expanded(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 260),
+                    transitionBuilder: (child, shown) => ScaleTransition(
+                      scale: CurvedAnimation(
+                        parent: shown,
+                        curve: Curves.easeOutBack,
+                      ),
+                      child: child,
+                    ),
+                    child: Align(
+                      key: ValueKey('in-$id'),
+                      alignment: Alignment.centerLeft,
+                      child: name,
+                    ),
+                  ),
+                ),
+                BoostEffect(
+                  boost,
+                  level: levels[id] ?? 1,
+                  color: color,
+                  size: 16,
+                  hasTactic: false,
+                ),
+              ],
+            ),
     );
     final onTap = onSlot;
     if (onTap == null) return tile;
@@ -152,4 +202,31 @@ class KeeperPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The number of a slot, on the slot and on the boost that is in it.
+class SlotNumber extends StatelessWidget {
+  const SlotNumber(this.index, {super.key, required this.isOpen});
+
+  final int index;
+  final bool isOpen;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: isOpen ? FbdColors.ink : FbdColors.paper,
+    ),
+    child: Text(
+      '${index + 1}',
+      style: FbdText.titleM.copyWith(
+        fontSize: 15,
+        height: 1.2,
+        color: isOpen ? FbdColors.coinLight : FbdColors.ink,
+      ),
+    ),
+  );
 }

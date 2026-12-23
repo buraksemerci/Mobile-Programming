@@ -104,10 +104,15 @@ void main() {
       await settle(tester);
       expect(tester.takeException(), isNull);
 
-      // calm_feet enters slot 0 and advances the open slot.
+      // Only the open slot changes, and it stays open.
       await tester.tap(find.byKey(const ValueKey('calm_feet')));
       await tester.pump(const Duration(milliseconds: 200));
       expect(store.boostIds, ['calm_feet', 'sweeper', 'spot_reader']);
+      await tester.tap(find.byKey(const ValueKey('safe_hands')));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(store.boostIds, ['safe_hands', 'sweeper', 'spot_reader']);
+      await tester.tap(find.byKey(const ValueKey('calm_feet')));
+      await tester.pump(const Duration(milliseconds: 200));
 
       // Locked cat_reflexes changes nothing.
       await tester.tap(find.byKey(const ValueKey('cat_reflexes')));

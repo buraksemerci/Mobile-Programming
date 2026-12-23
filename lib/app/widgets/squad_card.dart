@@ -46,17 +46,20 @@ class SquadCard extends StatelessWidget {
 
 /// The goalkeeper as a small card, next to the signed players.
 class KeeperSquadCard extends StatelessWidget {
-  const KeeperSquadCard({super.key, required this.kit});
+  const KeeperSquadCard({super.key, required this.kit, this.look});
 
   final Kit kit;
 
+  /// My own keeper; null for the one of another club.
+  final KeeperLook? look;
+
   @override
   Widget build(BuildContext context) => _SmallCard(
-    semanticsLabel: '${Keeper.name}, GK, ${Keeper.overall}',
+    semanticsLabel: '${look?.name ?? Keeper.name}, GK, ${Keeper.overall}',
     overall: Keeper.overall,
     position: 'GK',
     color: FbdColors.tierSilver,
-    portrait: KeeperPortrait(kit: kit, width: 66),
+    portrait: KeeperPortrait(kit: kit, width: 66, face: look?.face),
     infoAtBottom: false,
   );
 }

@@ -19,6 +19,7 @@ class DraftScreen extends StatefulWidget {
     required this.room,
     required this.onFinished,
     this.coach,
+    this.hasDeck = false,
   });
 
   /// How long both full squads stay on the table before the plan phase.
@@ -29,6 +30,10 @@ class DraftScreen extends StatefulWidget {
 
   /// Drawn over the table, for the tutorial.
   final Widget Function(TableLayout layout)? coach;
+
+  /// The screen before has left the crests and the deck in their places; the
+  /// rest slides in while the first card opens.
+  final bool hasDeck;
 
   @override
   State<DraftScreen> createState() => _DraftScreenState();
@@ -42,9 +47,9 @@ class _DraftScreenState extends State<DraftScreen>
   /// are thrown on, the words and buttons slide in from their edges.
   late final _enter = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1100),
+    duration: Duration(milliseconds: widget.hasDeck ? 700 : 1100),
     // The tutorial points at the table from its first moment.
-    value: widget.coach == null ? 0 : 1,
+    value: widget.coach == null || widget.hasDeck ? 0 : 1,
   );
   late final Ticker _ticker;
   late AuctionState _felt = _viewModel.state;
@@ -157,6 +162,7 @@ class _DraftScreenState extends State<DraftScreen>
               viewModel: _viewModel,
               layout: layout,
               enter: _enter.value,
+              hasDeck: widget.hasDeck,
               finishMs: _finishedAt == null
                   ? 0
                   : (widget.room.now() - _finishedAt!).toDouble(),

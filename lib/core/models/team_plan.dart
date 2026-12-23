@@ -10,6 +10,7 @@ class TeamPlan {
     required List<PlayerCard> lineup,
     required this.tactic,
     List<String> boostIds = const [],
+    this.boostLevels = const {},
     this.isAllOut = false,
   }) : lineup = List.unmodifiable(lineup),
        boostIds = List.unmodifiable(boostIds) {
@@ -31,6 +32,10 @@ class TeamPlan {
     ],
     tactic: Tactic.values.byName(json['tactic'] as String),
     boostIds: List<String>.from(json['boosts'] as List),
+    boostLevels: switch (json['levels']) {
+      final Map<dynamic, dynamic> levels => Map<String, int>.from(levels),
+      _ => const {},
+    },
     isAllOut: json['allOut'] as bool,
   );
 
@@ -41,16 +46,21 @@ class TeamPlan {
   final Tactic tactic;
   final List<String> boostIds;
 
+  /// Levels above the first, by boost.
+  final Map<String, int> boostLevels;
+
   /// Everyone goes forward: more goals for both, most of them against.
   final bool isAllOut;
 
-  Iterable<KeeperBoost> get boosts => boostIds.map(KeeperBoost.byId);
+  Iterable<KeeperBoost> get boosts =>
+      boostIds.map((id) => KeeperBoost.byId(id).at(boostLevels[id] ?? 1));
 
   Map<String, dynamic> toJson() => {
     'formation': formation.name,
     'lineup': [for (final card in lineup) card.toJson()],
     'tactic': tactic.name,
     'boosts': boostIds,
+    if (boostLevels.isNotEmpty) 'levels': boostLevels,
     'allOut': isAllOut,
   };
 }

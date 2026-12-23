@@ -23,7 +23,7 @@ class FirebaseLobby implements Lobby {
 
   /// Raised with every change to the rules of the game; both phones work out
   /// the same match only with the same number.
-  static const version = 4;
+  static const version = 5;
 
   static Map<String, dynamic> _clubJson(Club club) => {
     ...club.toJson(),

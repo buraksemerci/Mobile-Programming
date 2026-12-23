@@ -41,14 +41,22 @@ class PlayerPortrait extends StatelessWidget {
 }
 
 class KeeperPortrait extends StatelessWidget {
-  const KeeperPortrait({super.key, required this.kit, required this.width});
+  const KeeperPortrait({
+    super.key,
+    required this.kit,
+    required this.width,
+    this.face,
+  });
 
   final Kit kit;
   final double width;
 
+  /// One of the drawn faces; null for the keeper every other club has.
+  final String? face;
+
   @override
   Widget build(BuildContext context) =>
-      _Portrait('keeper', kit: kit, width: width);
+      _Portrait(face ?? 'keeper', kit: kit, width: width);
 }
 
 class _Portrait extends StatelessWidget {
@@ -63,14 +71,14 @@ class _Portrait extends StatelessWidget {
     'assets/portraits/$name.svg',
     width: width,
     fit: BoxFit.fitWidth,
-    colorMapper: _KitMapper(kit.primary, kit.secondary),
+    colorMapper: KitMapper(kit.primary, kit.secondary),
     excludeFromSemantics: true,
   );
 }
 
 /// Swaps the two marker colours that the shirt layers use in the SVG files.
-class _KitMapper extends ColorMapper {
-  const _KitMapper(this.primary, this.secondary);
+class KitMapper extends ColorMapper {
+  const KitMapper(this.primary, this.secondary);
 
   static const _primaryMarker = Color(0xFF6B7680);
   static const _secondaryMarker = Color(0xFF6B7681);
@@ -92,7 +100,7 @@ class _KitMapper extends ColorMapper {
 
   @override
   bool operator ==(Object other) =>
-      other is _KitMapper &&
+      other is KitMapper &&
       other.primary == primary &&
       other.secondary == secondary;
 

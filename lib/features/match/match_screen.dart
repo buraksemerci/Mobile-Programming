@@ -34,6 +34,7 @@ class MatchScreen extends StatefulWidget {
     this.from = 0,
     this.isHalfTime = false,
     this.coach,
+    this.speed = 1,
   });
 
   final Map<Side, Club> clubs;
@@ -54,6 +55,10 @@ class MatchScreen extends StatefulWidget {
   /// to their kick-off places. Null starts with the players on the pitch.
   final ({Formation formation, List<PlayerCard> squad, List<int>? tired})?
   coach;
+
+  /// How fast the play goes by. The way onto the pitch, the goals and the end
+  /// keep their pace.
+  final double speed;
 
   /// Screen time left on the match screen that is showing; for the
   /// transition lab.
@@ -80,6 +85,7 @@ class _MatchScreenState extends State<MatchScreen>
     for (final r in widget.result.periods.skip(widget.from)) Replay(r),
   ];
   double _ms = 0;
+  Duration _last = Duration.zero;
   bool _isDone = false;
   int _goalsFelt = 0;
   int _whistlesFelt = 0;
@@ -142,7 +148,9 @@ class _MatchScreenState extends State<MatchScreen>
   void initState() {
     super.initState();
     _ticker = createTicker((elapsed) {
-      setState(() => _ms = elapsed.inMicroseconds / 1000);
+      final passed = (elapsed - _last).inMicroseconds / 1000;
+      _last = elapsed;
+      setState(() => _ms += passed * _pace);
       MatchScreen.debugLeftMs = _totalMs - _ms;
       _feel();
       if (_ms >= _totalMs && !_isDone) {
@@ -157,6 +165,15 @@ class _MatchScreenState extends State<MatchScreen>
   void dispose() {
     _ticker.dispose();
     super.dispose();
+  }
+
+  /// A goal is watched for this long before the play speeds up again.
+  static const _goalMs = 1300.0;
+
+  double get _pace {
+    if (widget.speed == 1 || _ms < _starts.first || _ms >= _playEnd) return 1;
+    final goal = _goalsSoFar.lastOrNull;
+    return goal != null && _ms - goal.$1 < _goalMs ? 1 : widget.speed;
   }
 
   /// The period on screen and the time in it.

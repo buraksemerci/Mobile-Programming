@@ -5,15 +5,12 @@ import '../../app/text.dart';
 import '../../app/stage.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/club_crest.dart';
-import '../../app/widgets/fbd_button.dart';
-import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../app/widgets/outcome_medal.dart';
 import '../../app/widgets/score_board.dart';
 import '../../core/models/club_stats.dart';
 import '../../core/models/match_record.dart';
 import '../../services/game_store.dart';
-import '../team/club_screen.dart';
 
 /// T1 · my club and its record.
 class ClubTab extends StatelessWidget {
@@ -94,27 +91,6 @@ class ClubTab extends StatelessWidget {
           ]),
         ),
         if (store.matches.isNotEmpty) ..._past(context),
-        const SizedBox(height: 28),
-        StageSlide(
-          from: AxisDirection.down,
-          delay: .2,
-          child: FbdButton(
-            context.text.editClub,
-            style: FbdButtonStyle.secondary,
-            icon: const FbdIcon('club', size: 40, color: FbdColors.paper),
-            onPressed: () => Stage.maybeOf(context)?.open(
-              StageRoute<void>(
-                (context) => ClubScreen(
-                  club: club,
-                  onSaved: (club) {
-                    store.saveClub(club.withPitch(store.club!.pitch));
-                    Navigator.pop(context);
-                  },
-                ),
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/bot/bot_player.dart';
 import '../../core/draft/auction_engine.dart';
 import '../../core/draft/auction_state.dart';
 import '../../core/models/club.dart';
@@ -9,6 +10,7 @@ import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/models/team_plan.dart';
 import '../../core/sim/match_result.dart';
+import '../../core/sim/match_run.dart';
 import '../../services/match_room.dart';
 
 /// What a lesson points at on the draft table.
@@ -80,6 +82,8 @@ class TutorialRoom implements MatchRoom {
     'p116', 'p019', 'p076', 'p133', 'p021', 'p135', 'p025', 'p052', //
     'p131', 'p155', 'p129', 'p097', 'p046',
   ];
+
+  static const _tries = 12;
 
   /// When the rival opens the second card, and with how much.
   static const _rivalBidsAt = 1300;
@@ -195,8 +199,19 @@ class TutorialRoom implements MatchRoom {
   }
 
   @override
-  Future<MatchResult> submitPlan(TeamPlan plan) =>
-      throw UnsupportedError('The tutorial ends before the match');
+  /// The whole match at once, without changes at half time. A first match is
+  /// won: it is the first one of a few in which I score more.
+  Future<MatchResult> submitPlan(TeamPlan plan) async {
+    final rival = BotPlayer(mySide.other).makePlan(_state.value);
+    final plans = {mySide: plan, mySide.other: rival};
+    late MatchResult result;
+    for (var seed = 1; seed <= _tries; seed++) {
+      final run = MatchRun(plans, seed)..firstHalf();
+      result = run.secondHalf(plans);
+      if (result.winner == mySide) break;
+    }
+    return result;
+  }
 
   @override
   Future<MatchResult> submitHalfTimePlan(TeamPlan plan) => submitPlan(plan);

@@ -1,3 +1,4 @@
+import 'rarity.dart';
 import 'tactic.dart';
 
 /// A keeper upgrade. Three are equipped per match. Effects are small on
@@ -10,6 +11,7 @@ class KeeperBoost {
     this.score = 0,
     this.penaltySave = 0,
     this.against,
+    this.rarity = Rarity.common,
     this.unlockMatches = 0,
     this.unlockWins = 0,
   });
@@ -24,12 +26,38 @@ class KeeperBoost {
   /// Lowers the scoring chance of every penalty faced.
   final double penaltySave;
   final Tactic? against;
+  final Rarity rarity;
 
   final int unlockMatches;
   final int unlockWins;
 
   /// Display points; the engine adds [score] at four times this weight.
   int get keeperPoints => (score * 4).round();
+
+  /// Cards that raise a boost from level 1 to 2 and from 2 to 3.
+  static const levelCards = [3, 8];
+  static const maxLevel = 3;
+
+  /// Every level adds a quarter.
+  static double _growth(int level) => 1 + .25 * (level - 1);
+
+  int keeperPointsAt(int level) => (score * 4 * _growth(level)).round();
+  double penaltySaveAt(int level) => penaltySave * _growth(level);
+
+  /// The same boost as strong as it is at [level].
+  KeeperBoost at(int level) => level <= 1
+      ? this
+      : KeeperBoost(
+          id,
+          name,
+          description,
+          score: score * _growth(level.clamp(1, maxLevel)),
+          penaltySave: penaltySaveAt(level.clamp(1, maxLevel)),
+          against: against,
+          rarity: rarity,
+          unlockMatches: unlockMatches,
+          unlockWins: unlockWins,
+        );
 
   bool isUnlocked({required int matches, required int wins}) =>
       matches >= unlockMatches && wins >= unlockWins;
@@ -96,6 +124,7 @@ const keeperBoosts = <KeeperBoost>[
     'line_dancer',
     'Line dancer',
     'Distracts the taker',
+    rarity: Rarity.rare,
     penaltySave: 0.04,
     unlockMatches: 12,
   ),
@@ -117,6 +146,7 @@ const keeperBoosts = <KeeperBoost>[
     'high_claim',
     'High claim',
     'Owns the six-yard box',
+    rarity: Rarity.rare,
     score: 0.3,
     unlockWins: 3,
   ),
@@ -124,6 +154,7 @@ const keeperBoosts = <KeeperBoost>[
     'second_wind',
     'Second wind',
     'Sharp until the end',
+    rarity: Rarity.rare,
     score: 0.2,
     penaltySave: 0.02,
     unlockWins: 5,
@@ -132,6 +163,7 @@ const keeperBoosts = <KeeperBoost>[
     'press_breaker',
     'Press breaker',
     'Passes over the press',
+    rarity: Rarity.rare,
     score: 0.7,
     against: Tactic.press,
     unlockWins: 7,
@@ -140,6 +172,7 @@ const keeperBoosts = <KeeperBoost>[
     'last_man',
     'Last man',
     'Wins one-on-ones on the break',
+    rarity: Rarity.rare,
     score: 0.7,
     against: Tactic.counter,
     unlockWins: 9,
@@ -148,6 +181,7 @@ const keeperBoosts = <KeeperBoost>[
     'wall',
     'The wall',
     'Hard to pass around',
+    rarity: Rarity.rare,
     score: 0.7,
     against: Tactic.possession,
     unlockWins: 11,
@@ -156,6 +190,7 @@ const keeperBoosts = <KeeperBoost>[
     'ice_cold',
     'Ice cold',
     'Never moves first',
+    rarity: Rarity.legendary,
     penaltySave: 0.05,
     unlockWins: 13,
   ),
@@ -163,6 +198,7 @@ const keeperBoosts = <KeeperBoost>[
     'fingertips',
     'Fingertips',
     'Saves what looked in',
+    rarity: Rarity.rare,
     score: 0.4,
     unlockWins: 16,
   ),
@@ -170,6 +206,7 @@ const keeperBoosts = <KeeperBoost>[
     'commander',
     'Commander',
     'Leads from the back',
+    rarity: Rarity.legendary,
     score: 0.4,
     penaltySave: 0.01,
     unlockWins: 20,
@@ -178,6 +215,7 @@ const keeperBoosts = <KeeperBoost>[
     'club_legend',
     'Club legend',
     'A bit of everything',
+    rarity: Rarity.legendary,
     score: 0.4,
     penaltySave: 0.03,
     unlockWins: 25,

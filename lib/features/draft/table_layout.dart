@@ -127,6 +127,20 @@ class TableLayout {
     );
   }
 
+  /// The place of face-down [card], [depth] cards under the open one, as if it
+  /// had been dropped on the table: turned a few degrees and pushed a little,
+  /// the same on both phones.
+  ({Rect rect, double angle}) deck(int card, int depth) => (
+    rect: this.card.shift(
+      deckOffset * depth.toDouble() +
+          Offset(
+            ((card * 53) % 13 - 6).toDouble(),
+            ((card * 29) % 11 - 5).toDouble(),
+          ),
+    ),
+    angle: ((card * 37) % 19 - 9) * pi / 180,
+  );
+
   /// Offset of the card when [side] would get it.
   Offset leanTo(Side side) => Offset(0, -_opens(side) * lean);
 }

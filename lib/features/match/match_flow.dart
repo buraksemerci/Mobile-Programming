@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/draft/auction_state.dart';
 import '../../core/models/club.dart';
 import '../../core/models/match_record.dart';
+import '../../core/models/pack.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/models/team_plan.dart';
@@ -13,6 +14,7 @@ import '../../services/game_store.dart';
 import '../../services/match_room.dart';
 import '../draft/draft_screen.dart';
 import '../draft/table_layout.dart';
+import '../pack/guide.dart';
 import '../plan/plan_screen.dart';
 import '../plan/plan_view_model.dart';
 import 'match_screen.dart';
@@ -30,6 +32,7 @@ class MatchFlow extends StatefulWidget {
     required this.rival,
     required this.createRoom,
     required this.onAgain,
+    this.onGift,
     this.onStage,
     this.searchMs = 0,
   });
@@ -50,6 +53,9 @@ class MatchFlow extends StatefulWidget {
   final MatchRoom Function() createRoom;
   final VoidCallback onAgain;
 
+  /// Told where the won pack lies as the menu takes over.
+  final ValueChanged<Rect>? onGift;
+
   /// Told the name of every stage as it is shown; for the transition lab.
   final ValueChanged<String>? onStage;
 
@@ -64,6 +70,8 @@ class _MatchFlowState extends State<MatchFlow> {
   MatchResult? _firstHalf;
   MatchResult? _result;
   int _halfTimeEnd = 0;
+  final _giftKey = GlobalKey();
+  Pack? _gift;
 
   AuctionState get _draft => _room!.state.value;
   Side get _me => _room!.mySide;
@@ -78,6 +86,12 @@ class _MatchFlowState extends State<MatchFlow> {
 
   void _leave() => Navigator.pop(context);
 
+  void _home() {
+    final place = _gift == null ? null : placeOnScreen(_giftKey);
+    if (place != null) widget.onGift?.call(place);
+    _leave();
+  }
+
   void _startDraft() => setState(() {
     _room = widget.createRoom()..walkover.addListener(_onWalkover);
     _stage = _Stage.draft;
@@ -87,6 +101,7 @@ class _MatchFlowState extends State<MatchFlow> {
     _plan = PlanViewModel(
       PlanViewModel.inOrder(_draft.squad(_me)),
       boostIds: widget.store.boostIds,
+      boostLevels: widget.store.boostLevels,
     )..takePlaces();
     _stage = _Stage.plan;
   });
@@ -137,6 +152,12 @@ class _MatchFlowState extends State<MatchFlow> {
         result: result,
       ),
     );
+    if (result.winner != _me || widget.store.keeper == null) return;
+    final pack = Pack.draw(
+      Random(),
+      isFull: (boost) => widget.store.cardsNeeded(boost) == null,
+    );
+    if (widget.store.addPack(pack)) _gift = pack;
   }
 
   /// The plan phase starts when the full squads have been shown. Once one
@@ -204,7 +225,10 @@ class _MatchFlowState extends State<MatchFlow> {
       result: _result!,
       players: _players,
       onAgain: widget.onAgain,
-      onHome: _leave,
+      onHome: _home,
+      keeper: widget.store.keeper,
+      gift: _gift,
+      giftKey: _giftKey,
     ),
   };
 
@@ -219,6 +243,7 @@ class _MatchFlowState extends State<MatchFlow> {
     slideIn: slideIn,
     viewModel: _plan!,
     club: _room!.clubs[_me]!,
+    keeper: widget.store.keeper,
     rival: widget.rival,
     rivalSquad: _draft.squad(_me.other),
     halfTime: halfTime,

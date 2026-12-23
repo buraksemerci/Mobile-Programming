@@ -3,14 +3,19 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../core/models/club.dart';
+import '../core/models/keeper.dart';
+import '../core/models/match_record.dart';
+import '../core/models/pack.dart';
 import '../core/models/player_card.dart';
+import '../core/sim/match_result.dart';
 import '../core/models/side.dart';
 import '../features/home/home_screen.dart';
 import '../features/intro/intro_screen.dart';
 import '../features/lobby/lobby_screen.dart';
 import '../features/match/match_flow.dart';
 import '../features/settings/settings_screen.dart';
-import '../features/team/club_screen.dart';
+import '../features/pack/guide.dart';
+import '../features/story/story_screen.dart';
 import '../features/tutorial/tutorial_screen.dart';
 import '../services/bot_match_room.dart';
 import '../services/game_store.dart';
@@ -85,6 +90,48 @@ class _Start extends StatefulWidget {
 
 class _StartState extends State<_Start> {
   bool _isIntroDone = false;
+  final _giftKey = GlobalKey();
+
+  /// Where a won pack lies as the menu takes over from the result.
+  final _gift = ValueNotifier<Rect?>(null);
+  MatchResult? _firstMatch;
+
+  /// The story, the first match and the menu hand over without a cut.
+  bool _isHandOver = false;
+
+  @override
+  void dispose() {
+    _gift.dispose();
+    super.dispose();
+  }
+
+  void _found(KeeperLook keeper, Club club) {
+    _isHandOver = true;
+    _store.found(keeper, club);
+  }
+
+  /// After the first match: it counts, and its pack goes to the menu.
+  void _finishFirstMatch() {
+    final result = _firstMatch;
+    if (result != null) {
+      _store.addMatch(
+        MatchRecord(
+          opponent: botClubs.first,
+          goals: result.goals(Side.home),
+          conceded: result.goals(Side.away),
+          penalties: result.penaltyGoals(Side.home),
+          penaltiesConceded: result.penaltyGoals(Side.away),
+          isWon: result.winner == Side.home,
+          playedAt: DateTime.now(),
+          mySide: Side.home,
+          result: result,
+        ),
+      );
+    }
+    if (_store.addPack(Pack.first)) _gift.value = placeOnScreen(_giftKey);
+    _isHandOver = true;
+    _store.finishTutorial();
+  }
 
   GameStore get _store => widget.store;
 
@@ -92,7 +139,7 @@ class _StartState extends State<_Start> {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: _store,
     builder: (context, _) => AnimatedSwitcher(
-      duration: const Duration(milliseconds: 350),
+      duration: _isHandOver ? Duration.zero : const Duration(milliseconds: 350),
       child: _screen(),
     ),
   );
@@ -105,17 +152,26 @@ class _StartState extends State<_Start> {
         onDone: () => setState(() => _isIntroDone = true),
       );
     }
+    // A club from before the story starts over with it.
+    if (_store.keeper == null || _store.club == null) {
+      return StoryScreen(onDone: _found);
+    }
     if (!_store.isTutorialDone) {
       return TutorialScreen(
         players: widget.players,
         club: _store.club,
-        onDone: _store.finishTutorial,
+        keeper: _store.keeper,
+        isFirstMatch: true,
+        gift: Pack.first,
+        giftKey: _giftKey,
+        onResult: (result) => _firstMatch = result,
+        onDone: _finishFirstMatch,
       );
     }
-    if (_store.club == null) return ClubScreen(onSaved: _store.saveClub);
     return HomeScreen(
       store: _store,
       players: widget.players,
+      gift: _gift,
       // The ticket looks for a rival first; for now it always finds the bot.
       onPlay: () => Navigator.push(context, _matchRoute(search: true)),
       onPractice: () => Navigator.push(context, _matchRoute()),
@@ -138,6 +194,7 @@ class _StartState extends State<_Start> {
       builder: (context) => TutorialScreen(
         players: widget.players,
         club: _store.club,
+        keeper: _store.keeper,
         onDone: () => Navigator.pop(context),
       ),
     ),
@@ -188,6 +245,7 @@ class _StartState extends State<_Start> {
       store: _store,
       rival: rival,
       createRoom: createRoom,
+      onGift: (place) => _gift.value = place,
       onAgain: () => Navigator.pushReplacement(context, again()),
     ),
   );

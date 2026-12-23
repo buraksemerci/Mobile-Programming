@@ -13,6 +13,7 @@ class TableView extends StatelessWidget {
     this.background,
     this.field,
     this.shrink = 1,
+    this.isBare = false,
   });
 
   static const minHeight = 744.0;
@@ -31,6 +32,9 @@ class TableView extends StatelessWidget {
   /// 0 while the printed pitch still covers the screen, 1 once it lies on
   /// [field].
   final double shrink;
+
+  /// Only what lies on the table, without the table.
+  final bool isBare;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -53,23 +57,24 @@ class TableView extends StatelessWidget {
       final place = field?.call(size);
       return Stack(
         children: [
-          Positioned.fill(
-            child: TableSurface(
-              inset: place == null ? 8 : 8 * (1 - shrink),
-              area: place == null
-                  ? null
-                  : Rect.lerp(
-                      Offset.zero & screen.biggest,
-                      Rect.fromLTWH(
-                        origin.dx + place.left * scale,
-                        origin.dy + place.top * scale,
-                        place.width * scale,
-                        place.height * scale,
+          if (!isBare)
+            Positioned.fill(
+              child: TableSurface(
+                inset: place == null ? 8 : 8 * (1 - shrink),
+                area: place == null
+                    ? null
+                    : Rect.lerp(
+                        Offset.zero & screen.biggest,
+                        Rect.fromLTWH(
+                          origin.dx + place.left * scale,
+                          origin.dy + place.top * scale,
+                          place.width * scale,
+                          place.height * scale,
+                        ),
+                        shrink,
                       ),
-                      shrink,
-                    ),
+              ),
             ),
-          ),
           if (background case final background?)
             Positioned.fill(child: background),
           Positioned.fromRect(

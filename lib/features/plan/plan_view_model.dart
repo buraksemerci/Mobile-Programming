@@ -9,8 +9,11 @@ import '../../core/sim/team_score.dart';
 
 /// The formation, line-up and tactic while the player is still choosing.
 class PlanViewModel extends ChangeNotifier {
-  PlanViewModel(List<PlayerCard> squad, {this.boostIds = const []})
-    : _squad = [...squad];
+  PlanViewModel(
+    List<PlayerCard> squad, {
+    this.boostIds = const [],
+    this.boostLevels = const {},
+  }) : _squad = [...squad];
 
   /// A first order for a squad: the best six from the back of the pitch to the
   /// front, then the substitutes.
@@ -24,6 +27,7 @@ class PlanViewModel extends ChangeNotifier {
   }
 
   final List<String> boostIds;
+  final Map<String, int> boostLevels;
 
   /// One player for each slot of the formation, then the substitutes.
   final List<PlayerCard> _squad;
@@ -52,6 +56,7 @@ class PlanViewModel extends ChangeNotifier {
     lineup: lineup,
     tactic: _tactic,
     boostIds: boostIds,
+    boostLevels: boostLevels,
     isAllOut: _isAllOut,
   );
 

@@ -6,12 +6,19 @@ import 'package:football_blind_draft/features/plan/plan_controls.dart';
 import 'package:football_blind_draft/app/app.dart';
 import 'package:football_blind_draft/core/draft/player_pool.dart';
 import 'package:football_blind_draft/core/models/club.dart';
+import 'package:football_blind_draft/core/models/keeper.dart';
+import 'package:football_blind_draft/core/models/match_record.dart';
+import 'package:football_blind_draft/core/models/pack.dart';
 import 'package:football_blind_draft/features/draft/draft_screen.dart';
 import 'package:football_blind_draft/features/draft/widgets.dart';
 import 'package:football_blind_draft/features/home/home_screen.dart';
 import 'package:football_blind_draft/features/home/play_ticket.dart';
 import 'package:football_blind_draft/features/intro/intro_screen.dart';
-import 'package:football_blind_draft/features/team/club_screen.dart';
+import 'package:football_blind_draft/features/team/club_screen.dart'
+    show suggestCode;
+import 'package:football_blind_draft/features/match/result_screen.dart';
+import 'package:football_blind_draft/features/pack/guide.dart';
+import 'package:football_blind_draft/features/story/story_screen.dart';
 import 'package:football_blind_draft/features/tutorial/coach.dart';
 import 'package:football_blind_draft/features/tutorial/tutorial_screen.dart';
 import 'package:football_blind_draft/services/game_store.dart';
@@ -20,6 +27,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   final players = parsePlayers(
     File('assets/data/players.json').readAsStringSync(),
+  );
+
+  const keeper = KeeperLook(name: 'Emre Çelik', face: 'p003');
+  final club = Club(
+    name: 'Kuzey Boğaz SK',
+    code: 'KBS',
+    crest: starterCrests.first,
   );
 
   void useScreen(WidgetTester tester, Size size) {
@@ -59,13 +73,16 @@ void main() {
     ('iPhone 17', const Size(402, 874)),
     ('small phone', const Size(360, 640)),
   ]) {
-    testWidgets('first start on a $name: intro, tutorial, club, menu', (
+    testWidgets('first start on a $name: intro, story, first match, menu', (
       tester,
     ) async {
       useScreen(tester, size);
       final store = await openApp(tester, {});
       expect(find.byType(IntroScreen), findsOneWidget);
-      await until(tester, find.byType(TutorialScreen), seconds: 10);
+      await until(tester, find.byType(StoryScreen), seconds: 10);
+      tester.widget<StoryScreen>(find.byType(StoryScreen)).onDone(keeper, club);
+      await until(tester, find.byType(TutorialScreen), seconds: 2);
+      expect((store.keeper!.name, store.club!.code), ('Emre Çelik', 'KBS'));
       await tester.pump(const Duration(milliseconds: 400));
 
       for (final (text, target) in [
@@ -82,6 +99,10 @@ void main() {
         if (target == null) {
           await tester.tap(find.byType(Coach));
         } else {
+          // The bids may still be on their way in.
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 100));
+          }
           // Outside the bright part nothing happens.
           await tester.tapAt(Offset(size.width / 2, size.height / 2));
           await tester.pump();
@@ -110,21 +131,42 @@ void main() {
       await tester.pump();
       expect(find.text('LOCK IT IN'), findsOneWidget);
       await tester.tap(find.byType(ReadyButton));
-      await until(tester, find.byType(ClubScreen));
-      // The screens' parts come in from the edges.
-      for (var i = 0; i < 12; i++) {
-        await tester.pump(const Duration(milliseconds: 100));
-      }
-      expect(store.isTutorialDone, isTrue);
-
-      await tester.enterText(find.byType(TextField).first, 'Kuzey Boğaz SK');
-      await tester.pump();
-      await tester.tap(find.text('SAVE CLUB'));
+      // The match plays by itself, faster and without its half time.
+      await until(tester, find.byType(ResultScreen), seconds: 90);
+      expect(store.isTutorialDone, isFalse);
+      await until(tester, find.text('YOUR GIFT'), seconds: 6);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.tap(find.text('TO THE MENU'));
       await until(tester, find.byType(HomeScreen));
+      expect(store.isTutorialDone, isTrue);
+      expect(store.count(Outcome.win), 1);
+      expect(store.packs.single.isFirst, isTrue);
+
+      // The menu teaches on: open the pack, raise the boost, equip it.
+      Future<void> touch() async {
+        await until(tester, find.byType(Guide), seconds: 5);
+        await tester.pump(const Duration(milliseconds: 400));
+        final guide = tester.widget<Guide>(find.byType(Guide));
+        await tester.tapAt(placeOnScreen(guide.target)!.center);
+        await tester.pump();
+      }
+
+      await touch();
+      for (var i = 0; i < 80; i++) {
+        await tester.tapAt(size.center(Offset.zero));
+        await tester.pump(const Duration(milliseconds: 100));
+        if (store.packs.isEmpty) break;
+      }
+      expect(store.packs, isEmpty);
+      for (var i = 0; i < 4; i++) {
+        await touch();
+      }
+      expect(store.boostIds.first, Pack.first.boostId);
+      expect(store.boostLevels, {Pack.first.boostId: 2});
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }
-      expect(store.club!.code, 'KBS');
+      expect(find.byType(Guide), findsNothing);
       expect(find.text('KUZEY BOĞAZ SK'), findsOneWidget);
 
       for (final tab in ['CLUB', 'MATCHES', 'RULES', 'PLAY']) {
@@ -138,14 +180,27 @@ void main() {
     });
   }
 
+  testWidgets('skipping the first match leads to its pack, once', (
+    tester,
+  ) async {
+    useScreen(tester, const Size(402, 874));
+    final store = await openApp(tester, {});
+    await store.found(keeper, club);
+    await until(tester, find.byType(Coach), seconds: 10);
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('Skip'));
+    await until(tester, find.byType(Guide), seconds: 5);
+    expect(find.byType(HomeScreen), findsOneWidget);
+    expect((store.packs.length, store.matches.length), (1, 0));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('the ticket opens a match', (tester) async {
     useScreen(tester, const Size(402, 874));
-    final club = Club(
-      name: 'Kuzey Boğaz SK',
-      code: 'KBS',
-      crest: starterCrests.first,
-    );
     final store = await openApp(tester, {'tutorialDone': true});
+    await store.saveKeeper(keeper);
     await store.saveClub(club);
     await until(tester, find.byType(HomeScreen), seconds: 10);
     for (var i = 0; i < 12; i++) {
@@ -157,12 +212,19 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('later starts show the short splash', (tester) async {
+  testWidgets('a club from before the story starts over', (tester) async {
     useScreen(tester, const Size(402, 874));
-    await openApp(tester, {'tutorialDone': true});
+    final store = await openApp(tester, {
+      'tutorialDone': true,
+      'boosts': ['calm_feet'],
+    });
+    await store.saveClub(botClubs.first);
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.byType(CardBack), findsWidgets);
-    await until(tester, find.byType(ClubScreen), seconds: 4);
+    await until(tester, find.byType(StoryScreen), seconds: 4);
+    await store.found(keeper, club);
+    expect((store.club!.code, store.isTutorialDone), ('KBS', false));
+    expect(store.boostIds.first, 'safe_hands');
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -172,6 +234,7 @@ void main() {
       'tutorialDone': true,
       'language': 'en',
     });
+    await store.saveKeeper(keeper);
     await store.saveClub(botClubs.first);
     await until(tester, find.byType(HomeScreen), seconds: 10);
     for (var i = 0; i < 12; i++) {

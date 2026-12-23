@@ -40,6 +40,7 @@ class DraftTable extends StatefulWidget {
     required this.layout,
     this.finishMs = 0,
     this.enter = 1,
+    this.hasDeck = false,
   });
 
   /// When the banner comes in and goes out, and the table clears for the
@@ -56,6 +57,9 @@ class DraftTable extends StatefulWidget {
   /// 0 to 1 while the table is laid: the cards are thrown on it from every
   /// side, the clubs' rows slide in.
   final double enter;
+
+  /// The deck already lies there while the rest comes in.
+  final bool hasDeck;
 
   @override
   State<DraftTable> createState() => _DraftTableState();
@@ -229,21 +233,13 @@ class _DraftTableState extends State<DraftTable> {
     ];
   }
 
-  /// A face-down card as if it had been dropped on the table: turned a few
-  /// degrees and pushed a little, the same on both phones.
   Widget _deckCard(int card, int depth) {
-    final turn = ((card * 37) % 19 - 9) * pi / 180;
-    final push = Offset(
-      ((card * 53) % 13 - 6).toDouble(),
-      ((card * 29) % 11 - 5).toDouble(),
-    );
+    final place = _layout.deck(card, depth);
     return Positioned.fromRect(
-      rect: _layout.card.shift(
-        TableLayout.deckOffset * depth.toDouble() + push,
-      ),
+      rect: place.rect,
       child: _thrown(
         depth,
-        Transform.rotate(angle: turn, child: const CardBack()),
+        Transform.rotate(angle: place.angle, child: const CardBack()),
       ),
     );
   }
@@ -254,7 +250,7 @@ class _DraftTableState extends State<DraftTable> {
     final p = Curves.easeOutCubic.transform(
       ((widget.enter - order * .09) / .55).clamp(0.0, 1.0),
     );
-    if (p == 1) return child;
+    if (p == 1 || widget.hasDeck) return child;
     const sides = [2.6, -.5, 1.2, -2.2, .3];
     final a = sides[order % sides.length];
     final far = _layout.size.longestSide;

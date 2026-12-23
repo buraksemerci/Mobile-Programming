@@ -10,6 +10,7 @@ import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/score_board.dart';
 import '../../app/widgets/squad_card.dart';
 import '../../app/widgets/table_view.dart';
+import '../../core/models/keeper.dart';
 import '../../core/models/club.dart';
 import '../../core/models/formation.dart';
 import '../../core/models/player_card.dart';
@@ -30,6 +31,7 @@ class PlanScreen extends StatefulWidget {
     super.key,
     required this.viewModel,
     required this.club,
+    this.keeper,
     required this.rival,
     required this.rivalSquad,
     required this.onReady,
@@ -46,6 +48,9 @@ class PlanScreen extends StatefulWidget {
 
   final PlanViewModel viewModel;
   final Club club;
+
+  /// My own keeper.
+  final KeeperLook? keeper;
   final Club rival;
   final List<PlayerCard> rivalSquad;
   final ValueChanged<TeamPlan> onReady;
@@ -93,7 +98,7 @@ class _PlanScreenState extends State<PlanScreen> with TickerProviderStateMixin {
   late final _drawer = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 380),
-    value: widget.coach != null ? 1 : 0,
+    value: widget.coach != null && widget.enterFrom == null ? 1 : 0,
   );
 
   double get _drawerOpen => min(
@@ -135,9 +140,10 @@ class _PlanScreenState extends State<PlanScreen> with TickerProviderStateMixin {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         await _enter.forward();
-        if (!mounted || widget.halfTime == null) return;
+        if (!mounted) return;
+        if (widget.halfTime == null && widget.coach == null) return;
         await _drawer.forward();
-        if (mounted) _drain.forward();
+        if (mounted && widget.halfTime != null) _drain.forward();
       });
     } else if (widget.halfTime != null) {
       _drawer.value = 1;
@@ -331,7 +337,9 @@ class _PlanScreenState extends State<PlanScreen> with TickerProviderStateMixin {
             ),
           ),
         ),
-        if (widget.coach case final coach?)
+        // It points at things once they stand still.
+        if (widget.coach case final coach?
+            when !_isEntering && !_isLocked && !_drawer.isAnimating)
           Positioned.fill(child: coach(layout)),
       ],
     );
@@ -509,7 +517,7 @@ class _PlanScreenState extends State<PlanScreen> with TickerProviderStateMixin {
       alignment: Alignment.bottomCenter,
       child: SizedBox.fromSize(
         size: SquadCard.size,
-        child: KeeperSquadCard(kit: Kit.of(widget.club)),
+        child: KeeperSquadCard(kit: Kit.of(widget.club), look: widget.keeper),
       ),
     ),
   );

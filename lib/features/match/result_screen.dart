@@ -2,17 +2,22 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/haptics.dart';
 import '../../app/text.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../app/widgets/score_board.dart';
+import '../pack/pack_view.dart';
 import '../plan/panel_icons.dart';
+import '../story/story_words.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/squad_card.dart';
 import '../../app/widgets/table_view.dart';
 import '../../core/models/club.dart';
+import '../../core/models/keeper.dart';
+import '../../core/models/pack.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/sim/match_result.dart';
@@ -30,6 +35,9 @@ class ResultScreen extends StatefulWidget {
     required this.players,
     required this.onAgain,
     required this.onHome,
+    this.keeper,
+    this.gift,
+    this.giftKey,
   });
 
   final Map<Side, Club> clubs;
@@ -41,26 +49,70 @@ class ResultScreen extends StatefulWidget {
   final VoidCallback? onAgain;
   final VoidCallback onHome;
 
+  /// My own keeper.
+  final KeeperLook? keeper;
+
+  /// The pack this match has won. It stays while the rest leaves, so that the
+  /// menu can take it over at [giftKey].
+  final Pack? gift;
+  final GlobalKey? giftKey;
+
   @override
   State<ResultScreen> createState() => _ResultScreenState();
 }
 
 class _ResultScreenState extends State<ResultScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _show = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3600),
   )..forward();
+  late final _pop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+  late final _leave = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 360),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.gift == null) return;
+    // The gift comes last, when the numbers have been told.
+    _show.addStatusListener((status) {
+      if (status != AnimationStatus.completed || !_pop.isDismissed) return;
+      Haptics.heavy();
+      _pop.forward();
+    });
+  }
+
+  Future<void> _home() async {
+    if (widget.gift == null) return widget.onHome();
+    if (_leave.isAnimating || _leave.isCompleted) return;
+    _show.value = 1;
+    _pop.value = 1;
+    await _leave.forward().orCancel.catchError((_) {});
+    if (mounted) widget.onHome();
+  }
 
   @override
   void dispose() {
     _show.dispose();
+    _pop.dispose();
+    _leave.dispose();
     super.dispose();
   }
 
   /// 0 to 1 for the part that starts at [from] seconds.
-  double _part(double from, [double length = .5]) => Curves.easeOutCubic
-      .transform(((_show.value * 3.6 - from) / length).clamp(0, 1));
+  double _part(double from, [double length = .5]) =>
+      Curves.easeOutCubic.transform(
+        ((_show.value * 3.6 - from) / length).clamp(0, 1),
+      ) *
+      (1 - _gone);
+
+  double get _gone => Curves.easeInCubic.transform(_leave.value);
 
   @override
   Widget build(BuildContext context) {
@@ -77,14 +129,17 @@ class _ResultScreenState extends State<ResultScreen>
         onTap: () => _show.value = 1,
         child: TableView(
           builder: (context, size) => AnimatedBuilder(
-            animation: _show,
+            animation: Listenable.merge([_show, _pop, _leave]),
             builder: (context, _) {
               final away = size.width + 40;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // The board of the match stays where it was.
-                  SizedBox(height: ScoreBoard.height, child: _board()),
+                  Transform.translate(
+                    offset: Offset(0, -ScoreBoard.height * 1.4 * _gone),
+                    child: SizedBox(height: ScoreBoard.height, child: _board()),
+                  ),
                   _penalties(),
                   // The words, without a box, in from the right.
                   Transform.translate(
@@ -136,31 +191,38 @@ class _ResultScreenState extends State<ResultScreen>
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final side in [me, me.other])
-                          Expanded(
-                            child: ScorerList(
-                              goals: [
-                                for (final e in result.events)
-                                  if (e.type == MatchEventType.goal &&
-                                      e.side == side)
-                                    e,
-                              ],
-                              players: widget.players,
-                              color: side == me
-                                  ? FbdColors.ink
-                                  : FbdColors.accent,
-                              alignEnd: side != me,
+                  Transform.translate(
+                    offset: Offset(-away * _gone, 0),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (final side in [me, me.other])
+                            Expanded(
+                              child: ScorerList(
+                                goals: [
+                                  for (final e in result.events)
+                                    if (e.type == MatchEventType.goal &&
+                                        e.side == side)
+                                      e,
+                                ],
+                                players: widget.players,
+                                color: side == me
+                                    ? FbdColors.ink
+                                    : FbdColors.accent,
+                                alignEnd: side != me,
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 18),
+                  if (widget.gift != null) ...[
+                    _gift(context),
+                    const SizedBox(height: 16),
+                  ],
                   Transform.translate(
                     offset: Offset(0, 120 * (1 - _part(2.8))),
                     child: Padding(
@@ -170,11 +232,13 @@ class _ResultScreenState extends State<ResultScreen>
                         children: [
                           Expanded(
                             child: FbdButton(
-                              widget.onAgain == null
+                              widget.gift != null
+                                  ? StoryWords.of(context).toMenu
+                                  : widget.onAgain == null
                                   ? context.text.close
                                   : context.text.home,
                               style: FbdButtonStyle.secondary,
-                              onPressed: widget.onHome,
+                              onPressed: _home,
                             ),
                           ),
                           if (widget.onAgain case final onAgain?)
@@ -198,6 +262,70 @@ class _ResultScreenState extends State<ResultScreen>
             },
           ),
         ),
+      ),
+    );
+  }
+
+  /// The place of the gift, and the pack that pops up in it.
+  Widget _gift(BuildContext context) {
+    const height = 118.0;
+    final t = _pop.value;
+    final size = t == 0 ? 0.0 : Curves.elasticOut.transform(t);
+    return SizedBox(
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 30,
+            bottom: 14,
+            child: Transform.translate(
+              offset: Offset(
+                (MediaQuery.sizeOf(context).width + 40) * (1 - _part(2.6)),
+                0,
+              ),
+              child: Container(
+                color: FbdColors.ink,
+                alignment: Alignment.center,
+                padding: const EdgeInsets.only(left: 130, right: 20),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    StoryWords.of(context).gift,
+                    style: FbdText.titleL.copyWith(
+                      height: 1.2,
+                      color: FbdColors.coinLight,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (t > 0 && t < 1)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: PackBurst(const Offset(82, height / 2), t, 78),
+              ),
+            ),
+          Positioned(
+            left: 82 - height * PackView.aspectRatio / 2,
+            top: 0,
+            height: height,
+            child: Transform.rotate(
+              angle: -.08 * (1 - _gone),
+              child: Transform.scale(
+                scale: size,
+                child: Halo(
+                  key: widget.giftKey,
+                  color: FbdColors.ink,
+                  child: PackView(color: rarityColor(Rarity.common)),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -297,7 +425,10 @@ class _ResultScreenState extends State<ResultScreen>
                   child: SizedBox.fromSize(
                     size: SquadCard.size,
                     child: card == null
-                        ? KeeperSquadCard(kit: kit)
+                        ? KeeperSquadCard(
+                            kit: kit,
+                            look: star.side == widget.me ? widget.keeper : null,
+                          )
                         : SquadCard(card, kit: kit),
                   ),
                 ),
