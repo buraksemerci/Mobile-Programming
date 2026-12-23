@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../app/haptics.dart';
+import '../../app/sounds.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/table_view.dart';
 import '../../core/draft/auction_state.dart';
@@ -18,6 +19,7 @@ class DraftScreen extends StatefulWidget {
     super.key,
     required this.room,
     required this.onFinished,
+    this.onLeave,
     this.coach,
     this.hasDeck = false,
   });
@@ -27,6 +29,9 @@ class DraftScreen extends StatefulWidget {
 
   final MatchRoom room;
   final VoidCallback onFinished;
+
+  /// The way back of the phone; null when the player may not walk out.
+  final VoidCallback? onLeave;
 
   /// Drawn over the table, for the tutorial.
   final Widget Function(TableLayout layout)? coach;
@@ -100,7 +105,11 @@ class _DraftScreenState extends State<DraftScreen>
     } else if (now.phase == AuctionPhase.sold &&
         before.phase != AuctionPhase.sold) {
       Haptics.heavy();
+      Sounds.play(Sound.sold);
+    } else if (now.cardIndex != before.cardIndex) {
+      Sounds.play(Sound.card);
     } else if (now.leader != null && now.bid != before.bid) {
+      Sounds.play(Sound.coin);
       if (_viewModel.lastRaise >= 5) {
         Haptics.heavy();
       } else if (now.leader == _viewModel.me) {
@@ -111,13 +120,11 @@ class _DraftScreenState extends State<DraftScreen>
     }
   }
 
-  void _leave() => Navigator.pop(context);
-
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop && _viewModel.room.canLeave) _leave();
+      if (!didPop) widget.onLeave?.call();
     },
     child: Scaffold(
       body: TableView(builder: (context, size) => _table(context, size)),

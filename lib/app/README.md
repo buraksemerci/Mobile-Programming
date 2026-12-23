@@ -1,3 +1,3 @@
 # app
 
-App shell: navigation, theme, start-up (E).
+App shell: start-up, theme, sounds, Firebase settings and shared widgets.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../haptics.dart';
 import '../theme.dart';
+import 'card_finish.dart';
 
 /// One option at a time, with an arrow to the one before and after it. A swipe
 /// does the same; after the last option comes the first again.
@@ -60,18 +61,20 @@ class _OptionPickerState<T> extends State<OptionPicker<T>> {
         final speed = details.primaryVelocity ?? 0;
         if (speed.abs() > 100) _step(speed < 0 ? 1 : -1);
       },
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: FbdColors.raised,
+      child: Container(
+        foregroundDecoration: BoxDecoration(
           border: Border.all(color: FbdColors.ink, width: 2),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _arrow('‹', -1),
-            Expanded(child: ClipRect(child: _option())),
-            _arrow('›', 1),
-          ],
+        child: CustomPaint(
+          painter: const CardPaper(FbdColors.raised),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _arrow('‹', -1),
+              Expanded(child: ClipRect(child: _option())),
+              _arrow('›', 1),
+            ],
+          ),
         ),
       ),
     ),

@@ -8,6 +8,7 @@ import '../core/models/club.dart';
 import '../core/models/side.dart';
 import '../core/models/team_plan.dart';
 import '../core/online/bid_log.dart';
+import '../core/sim/penalty_duel.dart';
 import 'firebase_lobby.dart';
 import 'room_link.dart';
 
@@ -55,6 +56,11 @@ class FirebaseRoomLink implements RoomLink {
         seed: room['seed']! as int,
         startsAt: (room['startsAt']! as int) + dealDelayMs,
         isFinal: room['final'] == true,
+        match: room['match']! as String,
+        players: {
+          Side.home: room['host']! as String,
+          Side.away: room['guest']! as String,
+        },
       ) {
     _watch(_room.child('bids'), _onBids);
     for (final half in MatchHalf.values) {
@@ -87,6 +93,8 @@ class FirebaseRoomLink implements RoomLink {
   final _plans = {
     for (final half in MatchHalf.values) half: Completer<Map<Side, TeamPlan>>(),
   };
+  final _rivalZones = <int, Completer<PenaltyZone>>{};
+  bool _isSettled = false;
   final _firstPlanAt = Completer<int>();
   final _walkover = Completer<Side>();
   final _subscriptions = <StreamSubscription<DatabaseEvent>>[];
@@ -95,9 +103,6 @@ class FirebaseRoomLink implements RoomLink {
 
   DatabaseReference _plansRef(MatchHalf half) =>
       _room.root.child('${FirebaseLobby.root}/plans/$_match/${half.name}');
-
-  /// Nothing is left to decide once both plans for the second half are in.
-  bool get _isDecided => _plans[MatchHalf.second]!.isCompleted;
 
   DatabaseReference get _myAbsence => _room.child('left/${info.mySide.name}');
 
@@ -132,18 +137,49 @@ class FirebaseRoomLink implements RoomLink {
     }
   }
 
-  void _onBids(Object? value) => _bids.add([
-    if (value is Map)
+  void _onBids(Object? value) {
+    if (value is! Map) return _bids.add(const []);
+    for (final MapEntry(key: kick, value: zone) in _rivalZones.entries) {
+      final chosen = value[zoneKey(kick, info.mySide.other)];
+      if (chosen != null && !zone.isCompleted) zone.complete(zoneOf(chosen));
+    }
+    _lastBids = value;
+    _bids.add([
       for (final MapEntry(key: card, value: bids) in value.entries)
-        for (final bid in (bids as Map).values)
-          LoggedBid(
-            card: int.parse((card as String).substring(1)),
-            index: (bid as Map)['index'] as int,
-            side: Side.values.byName(bid['side'] as String),
-            amount: bid['amount'] as int,
-            at: bid['at'] as int,
-          ),
-  ]);
+        if ((card as String).startsWith('c'))
+          for (final bid in (bids as Map).values)
+            LoggedBid(
+              card: int.parse(card.substring(1)),
+              index: (bid as Map)['index'] as int,
+              side: Side.values.byName(bid['side'] as String),
+              amount: bid['amount'] as int,
+              at: bid['at'] as int,
+            ),
+    ]);
+  }
+
+  Map<Object?, Object?> _lastBids = const {};
+
+  /// The zone in the only bid under a [zoneKey]; bids start at 1.
+  static PenaltyZone zoneOf(Object? bids) =>
+      PenaltyZone.values[((((bids as Map)['b0'] as Map)['amount']) as int) - 1];
+
+  @override
+  Future<void> sendZone(int kick, PenaltyZone zone) =>
+      _room.child('bids/${zoneKey(kick, info.mySide)}/b0').set({
+        'side': info.mySide.name,
+        'index': 0,
+        'amount': zone.index + 1,
+        'at': ServerValue.timestamp,
+      });
+
+  @override
+  Future<PenaltyZone> rivalZone(int kick) {
+    final zone = _rivalZones.putIfAbsent(kick, Completer.new);
+    final chosen = _lastBids[zoneKey(kick, info.mySide.other)];
+    if (chosen != null && !zone.isCompleted) zone.complete(zoneOf(chosen));
+    return zone.future;
+  }
 
   @override
   Future<void> sendPlan(MatchHalf half, TeamPlan plan) async {
@@ -175,10 +211,13 @@ class FirebaseRoomLink implements RoomLink {
           Map<String, dynamic>.from((plans[side.name] as Map)['plan'] as Map),
         ),
     });
-    if (!_isDecided) return;
-    // Leaving now costs nothing.
+  }
+
+  @override
+  void settle() {
+    _isSettled = true;
     _claim?.cancel();
-    await _onDisconnect?.cancel();
+    unawaited(_onDisconnect?.cancel());
   }
 
   @override
@@ -191,7 +230,7 @@ class FirebaseRoomLink implements RoomLink {
 
   /// The server marks me as gone when it loses this phone.
   Future<void> _onConnected(Object? value) async {
-    if (value != true || _isDecided) return;
+    if (value != true || _isSettled) return;
     await (_onDisconnect = _myAbsence.onDisconnect()).set(
       ServerValue.timestamp,
     );
@@ -200,7 +239,7 @@ class FirebaseRoomLink implements RoomLink {
 
   void _onRivalLeft(Object? value) {
     _claim?.cancel();
-    if (value is! int || _isDecided) return;
+    if (value is! int || _isSettled) return;
     _claim = Timer(
       Duration(milliseconds: math.max(0, value + _awayMs + 500 - now())),
       () => _room
@@ -219,7 +258,7 @@ class FirebaseRoomLink implements RoomLink {
     }
     _bids.close();
     // Leaving on purpose counts as being gone.
-    if (!_isDecided && !_walkover.isCompleted) {
+    if (!_isSettled && !_walkover.isCompleted) {
       _myAbsence.set(ServerValue.timestamp);
     }
   }

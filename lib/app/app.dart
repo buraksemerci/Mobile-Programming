@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/models/club.dart';
 import '../core/models/keeper.dart';
@@ -13,27 +15,37 @@ import '../features/home/home_screen.dart';
 import '../features/intro/intro_screen.dart';
 import '../features/lobby/lobby_screen.dart';
 import '../features/match/match_flow.dart';
+import '../features/match/penalty_practice.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/pack/guide.dart';
+import '../features/social/friends_screen.dart';
+import '../features/social/match_caller.dart';
+import '../features/social/social.dart';
 import '../features/story/story_screen.dart';
 import '../features/tutorial/tutorial_screen.dart';
 import '../services/bot_match_room.dart';
+import '../services/friends.dart';
 import '../services/game_store.dart';
+import '../services/leagues.dart';
 import '../services/lobby.dart';
+import '../services/room_link.dart';
 import '../services/match_room.dart';
 import '../services/online_match_room.dart';
 import 'haptics.dart';
+import 'sounds.dart';
 import 'stage.dart';
 import 'widgets/table_surface.dart';
 import 'text.dart';
 import 'theme.dart';
 
-class FootballBlindDraftApp extends StatelessWidget {
+class FootballBlindDraftApp extends StatefulWidget {
   const FootballBlindDraftApp({
     super.key,
     required this.players,
     required this.store,
     this.lobby,
+    this.leagues,
+    this.friends,
   });
 
   final List<PlayerCard> players;
@@ -41,33 +53,69 @@ class FootballBlindDraftApp extends StatelessWidget {
 
   /// Null while playing online is not set up.
   final Lobby? lobby;
+  final Leagues? leagues;
+  final Friends? friends;
+
+  @override
+  State<FootballBlindDraftApp> createState() => _FootballBlindDraftAppState();
+}
+
+class _FootballBlindDraftAppState extends State<FootballBlindDraftApp> {
+  late final Social? _social = switch (widget) {
+    FootballBlindDraftApp(
+      :final store,
+      :final lobby?,
+      :final leagues?,
+      :final friends?,
+    ) =>
+      Social(store, lobby, leagues, friends),
+    _ => null,
+  };
+
+  @override
+  void dispose() {
+    _social?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: store,
+    listenable: widget.store,
     builder: (context, home) {
-      Haptics.isOn = store.hasVibration;
+      Haptics.isOn = widget.store.hasVibration;
+      Sounds.isOn = widget.store.hasSound;
+      Sounds.hasMusic = widget.store.hasMusic;
       return MaterialApp(
         title: 'Football Blind Draft',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        locale: switch (store.language) {
+        locale: switch (widget.store.language) {
           null => null,
           final code => Locale(code),
         },
         localizationsDelegates: AppText.localizationsDelegates,
         supportedLocales: AppText.supportedLocales,
         // One paper pitch under every screen; it never moves.
-        builder: (context, navigator) => Stack(
-          children: [
-            const Positioned.fill(child: TableSurface()),
-            ?navigator,
-          ],
+        builder: (context, navigator) => AnnotatedRegion(
+          value: SystemUiOverlayStyle.dark,
+          child: Stack(
+            children: [
+              const Positioned.fill(child: TableSurface()),
+              ?navigator,
+              if (_social case final social?)
+                Positioned.fill(child: Notices(social)),
+            ],
+          ),
         ),
         home: home,
       );
     },
-    child: _Start(players: players, store: store, lobby: lobby),
+    child: _Start(
+      players: widget.players,
+      store: widget.store,
+      lobby: widget.lobby,
+      social: _social,
+    ),
   );
 }
 
@@ -78,11 +126,13 @@ class _Start extends StatefulWidget {
     required this.players,
     required this.store,
     required this.lobby,
+    required this.social,
   });
 
   final List<PlayerCard> players;
   final GameStore store;
   final Lobby? lobby;
+  final Social? social;
 
   @override
   State<_Start> createState() => _StartState();
@@ -98,6 +148,36 @@ class _StartState extends State<_Start> {
 
   /// The story, the first match and the menu hand over without a cut.
   bool _isHandOver = false;
+
+  final _home = GlobalKey<HomeScreenState>();
+
+  Social? get _social => widget.social;
+
+  /// Somebody came to my call, or I went to his: whatever is open, the match
+  /// comes in.
+  void _enter(ArrangedMatch match) {
+    final link = match.link, home = _home.currentState;
+    if (home == null) return link.close();
+    FocusManager.instance.primaryFocus?.unfocus();
+    final rival = link.info.clubs[link.info.mySide.other]!;
+    if (match.isMyCall) _social!.showAccepted(rival);
+    home.enter(
+      _flowRoute(
+        rival: rival,
+        createRoom: () => OnlineMatchRoom(link, players: widget.players),
+        onResult: match.onResult ?? _friendly(link),
+      ),
+    );
+  }
+
+  /// Tells the league when the two of a match are both in it.
+  ValueChanged<MatchResult>? _friendly(RoomLink link) => switch (_social) {
+    null => null,
+    final social => (result) => social.league.reportFriendly(link.info, result),
+  };
+
+  Route<void> _friendsRoute() =>
+      StageRoute<void>((context) => FriendsScreen(friends: _social!.friends));
 
   @override
   void dispose() {
@@ -149,7 +229,10 @@ class _StartState extends State<_Start> {
       return IntroScreen(
         star: widget.players.first,
         isShort: _store.isTutorialDone,
-        onDone: () => setState(() => _isIntroDone = true),
+        onDone: () {
+          Sounds.openMenu();
+          setState(() => _isIntroDone = true);
+        },
       );
     }
     // A club from before the story starts over with it.
@@ -168,13 +251,39 @@ class _StartState extends State<_Start> {
         onDone: _finishFirstMatch,
       );
     }
+    // Nothing can come in before there is a menu to come in over.
+    if (_social?.caller case final caller? when caller.onMatch == null) {
+      scheduleMicrotask(() => caller.onMatch = _enter);
+    }
     return HomeScreen(
+      key: _home,
       store: _store,
       players: widget.players,
       gift: _gift,
+      league: _social?.league,
+      friends: _social?.friends,
+      onSocial: _social == null
+          ? null
+          : () => Navigator.push(context, _friendsRoute()),
       // The ticket looks for a rival first; for now it always finds the bot.
       onPlay: () => Navigator.push(context, _matchRoute(search: true)),
       onPractice: () => Navigator.push(context, _matchRoute()),
+      onPenalties: () {
+        final rival = _drawRival();
+        return Navigator.push(
+          context,
+          StageRoute<void>(
+            (context) => Playing(
+              caller: _social?.caller,
+              child: PenaltyPractice(
+                store: _store,
+                players: widget.players,
+                rival: rival,
+              ),
+            ),
+          ),
+        );
+      },
       onFriend: switch (widget.lobby) {
         null => null,
         final lobby => () => Navigator.push(context, _lobbyRoute(lobby)),
@@ -182,16 +291,16 @@ class _StartState extends State<_Start> {
       onSettings: () => Navigator.push(
         context,
         StageRoute<void>(
-          (context) => SettingsScreen(store: _store, onTutorial: _openTutorial),
+          (context) => SettingsScreen(store: _store, tutorial: _tutorialRoute),
         ),
       ),
     );
   }
 
-  void _openTutorial() => Navigator.push(
-    context,
-    MaterialPageRoute<void>(
-      builder: (context) => TutorialScreen(
+  Route<void> _tutorialRoute() => StageRoute<void>(
+    (context) => Playing(
+      caller: _social?.caller,
+      child: TutorialScreen(
         players: widget.players,
         club: _store.club,
         keeper: _store.keeper,
@@ -204,25 +313,35 @@ class _StartState extends State<_Start> {
     (context) => LobbyScreen(
       lobby: lobby,
       club: _store.club!,
+      friends: _social?.friends,
+      onFriends: _social == null
+          ? null
+          : () => Navigator.push(context, _friendsRoute()),
       onMatch: (link) => Navigator.pushReplacement(
         context,
         _flowRoute(
           rival: link.info.clubs[link.info.mySide.other]!,
           createRoom: () => OnlineMatchRoom(link, players: widget.players),
           again: () => _lobbyRoute(lobby),
+          onResult: _friendly(link),
         ),
       ),
     ),
   );
 
-  /// A match against the bot, for a club that does not wear my colours.
-  Route<void> _matchRoute({bool search = false}) {
+  /// A bot's club that does not wear my colours.
+  Club _drawRival() {
     final club = _store.club!;
     final rivals = [
       for (final rival in botClubs)
         if (rival.crest.kit != club.crest.kit && rival.code != club.code) rival,
     ];
-    final rival = rivals[Random().nextInt(rivals.length)];
+    return rivals[Random().nextInt(rivals.length)];
+  }
+
+  /// A match against the bot.
+  Route<void> _matchRoute({bool search = false}) {
+    final club = _store.club!, rival = _drawRival();
     return _flowRoute(
       rival: rival,
       createRoom: () => BotMatchRoom(
@@ -237,16 +356,23 @@ class _StartState extends State<_Start> {
   Route<void> _flowRoute({
     required Club rival,
     required MatchRoom Function() createRoom,
-    required Route<void> Function() again,
+    Route<void> Function()? again,
+    ValueChanged<MatchResult>? onResult,
     int searchMs = 0,
   }) => StageRoute<void>(
-    (context) => MatchFlow(
-      searchMs: searchMs,
-      store: _store,
-      rival: rival,
-      createRoom: createRoom,
-      onGift: (place) => _gift.value = place,
-      onAgain: () => Navigator.pushReplacement(context, again()),
+    (context) => Playing(
+      caller: _social?.caller,
+      child: MatchFlow(
+        searchMs: searchMs,
+        store: _store,
+        rival: rival,
+        createRoom: createRoom,
+        onGift: (place) => _gift.value = place,
+        onResult: onResult,
+        onAgain: again == null
+            ? null
+            : () => Navigator.pushReplacement(context, again()),
+      ),
     ),
   );
 }

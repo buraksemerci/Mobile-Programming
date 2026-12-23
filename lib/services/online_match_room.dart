@@ -13,6 +13,7 @@ import '../core/models/team_plan.dart';
 import '../core/online/bid_log.dart';
 import '../core/sim/match_result.dart';
 import '../core/sim/match_run.dart';
+import '../core/sim/penalty_duel.dart';
 import 'match_room.dart';
 import 'room_link.dart';
 
@@ -49,6 +50,7 @@ class OnlineMatchRoom implements MatchRoom {
   final _walkover = ValueNotifier<Side?>(null);
   List<LoggedBid> _bids = const [];
   late final MatchRun _run;
+  PenaltyDuel? _duel;
   bool _isDisposed = false;
 
   @override
@@ -107,7 +109,30 @@ class OnlineMatchRoom implements MatchRoom {
   @override
   Future<MatchResult> submitHalfTimePlan(TeamPlan plan) async {
     await _link.sendPlan(MatchHalf.second, plan);
-    return _run.secondHalf(await _link.plans(MatchHalf.second));
+    final plans = await _link.plans(MatchHalf.second);
+    final result = _run.secondHalf(plans, hasShootout: false);
+    if (result.winner == null) {
+      _duel = PenaltyDuel(plans, _link.info.seed);
+    } else {
+      _link.settle();
+    }
+    return result;
+  }
+
+  @override
+  PenaltyDuel? get duel => _duel;
+
+  @override
+  Future<PenaltyZone> rivalZone(PenaltyZone mine) async {
+    final duel = _duel!;
+    final kick = duel.kicks.length;
+    unawaited(_link.sendZone(kick, mine));
+    final rival = await _link.rivalZone(kick);
+    // By then the kick has been taken with it.
+    Timer.run(() {
+      if (duel.isOver && !_isDisposed) _link.settle();
+    });
+    return rival;
   }
 
   @override

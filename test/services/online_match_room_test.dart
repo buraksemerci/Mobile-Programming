@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:football_blind_draft/core/draft/auction_state.dart';
@@ -10,7 +11,9 @@ import 'package:football_blind_draft/core/models/side.dart';
 import 'package:football_blind_draft/core/models/team_plan.dart';
 import 'package:football_blind_draft/core/online/bid_log.dart';
 import 'package:football_blind_draft/core/sim/match_result.dart';
+import 'package:football_blind_draft/core/sim/penalty_duel.dart';
 import 'package:football_blind_draft/core/sim/team_score.dart';
+import 'package:football_blind_draft/services/leagues.dart';
 import 'package:football_blind_draft/services/online_match_room.dart';
 import 'package:football_blind_draft/services/room_link.dart';
 
@@ -28,6 +31,10 @@ class _Server {
     for (final half in MatchHalf.values) half: Completer<Map<Side, TeamPlan>>(),
   };
   final firstPlanAt = Completer<int>();
+  final zones = <(int, Side), Completer<PenaltyZone>>{};
+
+  Completer<PenaltyZone> zone(int kick, Side side) =>
+      zones.putIfAbsent((kick, side), Completer.new);
 
   void publish() {
     final all = [...bids];
@@ -40,14 +47,14 @@ class _Server {
 }
 
 class _Link implements RoomLink {
-  _Link(this._server, Side side)
+  _Link(this._server, Side side, {int seed = 7, bool isFinal = true})
     : info = RoomInfo(
         code: 'TEST',
         mySide: side,
         clubs: {Side.home: botClubs.first, Side.away: botClubs.last},
-        seed: 7,
+        seed: seed,
         startsAt: _server.now(),
-        isFinal: true,
+        isFinal: isFinal,
       ) {
     _server.listeners.add(_bids);
   }
@@ -104,6 +111,21 @@ class _Link implements RoomLink {
 
   @override
   Future<Side> get walkover => Completer<Side>().future;
+
+  @override
+  Future<void> sendZone(int kick, PenaltyZone zone) async {
+    await Future<void>.delayed(_server.delay);
+    _server.zone(kick, info.mySide).complete(zone);
+  }
+
+  @override
+  Future<PenaltyZone> rivalZone(int kick) =>
+      _server.zone(kick, info.mySide.other).future;
+
+  bool isSettled = false;
+
+  @override
+  void settle() => isSettled = true;
 
   @override
   void close() => _bids.close();
@@ -170,7 +192,88 @@ void main() {
         ),
     ]);
     expect(_fingerprint(results.first), _fingerprint(results.last));
-    expect(results.first.winner, isNotNull);
+    expect(results.first.winner == null, home.duel != null);
+    for (final room in rooms) {
+      room.dispose();
+    }
+  });
+
+  testWidgets('a level match is settled by the kicks of both players', (
+    tester,
+  ) async {
+    final pool = generatePool(players, 3);
+    final plans = {
+      Side.home: bestPlan([for (var i = 0; i < pool.length; i += 2) pool[i]]),
+      Side.away: bestPlan([for (var i = 1; i < pool.length; i += 2) pool[i]]),
+    };
+    // The first seed that ends level.
+    var seed = 1;
+    while (PlayedMatch(
+          seed: seed,
+          isFinal: false,
+          before: plans,
+          after: plans,
+        ).play().winner !=
+        null) {
+      seed++;
+    }
+    final server = _Server(
+      () => tester.binding.clock.now().millisecondsSinceEpoch,
+      delay: const Duration(milliseconds: 120),
+    );
+    final links = [
+      for (final side in Side.values)
+        _Link(server, side, seed: seed, isFinal: false),
+    ];
+    final rooms = [
+      for (final link in links) OnlineMatchRoom(link, players: players),
+    ];
+    await Future.wait([
+      for (final room in rooms) room.submitPlan(plans[room.mySide]!),
+    ]);
+    final results = await Future.wait([
+      for (final room in rooms) room.submitHalfTimePlan(plans[room.mySide]!),
+    ]);
+    expect(links.any((link) => link.isSettled), isFalse);
+
+    final random = Random(5);
+    final zones = <Map<Side, PenaltyZone>>[];
+    while (!rooms.first.duel!.isOver) {
+      final chosen = {
+        for (final side in Side.values)
+          side: PenaltyZone.values[random.nextInt(6)],
+      };
+      zones.add(chosen);
+      Future<void> kick(OnlineMatchRoom room) async {
+        final duel = room.duel!, mine = chosen[room.mySide]!;
+        final isMine = duel.side == room.mySide;
+        final rival = await room.rivalZone(mine);
+        duel.play(shot: isMine ? mine : rival, dive: isMine ? rival : mine);
+      }
+
+      for (final room in rooms) {
+        unawaited(kick(room));
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(links.every((link) => link.isSettled), isTrue);
+    final ends = [
+      for (final (i, room) in rooms.indexed)
+        _fingerprint(results[i].withPenalties(room.duel!.kicks)),
+    ];
+    expect(ends.first, ends.last);
+    // Looked back at later, it is the same match with the same kicks.
+    final again = PlayedMatch(
+      seed: seed,
+      isFinal: false,
+      before: plans,
+      after: plans,
+      zones: zones,
+    ).play();
+    expect(_fingerprint(again), ends.first);
+    expect(again.winner, rooms.first.duel!.winner);
     for (final room in rooms) {
       room.dispose();
     }

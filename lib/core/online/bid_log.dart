@@ -25,6 +25,10 @@ class LoggedBid {
   final int at;
 }
 
+/// Where the choice of [side] for a kick of the shoot-out lies in a room: next
+/// to the bids, as one of its own, so that it is written once and has its time.
+String zoneKey(int kick, Side side) => 'k$kick${side.name}';
+
 /// Plays a draft from its first state and everything that was bid.
 ///
 /// An online room only stores the bids. Both phones work out the same draft

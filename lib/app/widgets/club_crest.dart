@@ -80,16 +80,48 @@ String _svg(CrestDesign crest, {required bool hasEdge}) {
       '<g clip-path="url(#shape)">'
       '<path d="M0 0H120V140H0Z" fill="${_hex(crest.kit.primary)}"/>'
       '${pattern.isEmpty ? '' : '<path d="$pattern" fill="$second"/>'}'
+      // Printed as the rest of the game: dots that grow to the foot, a light
+      // falling across, a lit top edge and a thick side below.
+      '<path d="$_dots" fill="$ink" fill-opacity="0.24"/>'
+      '<path d="M52 0H84L38 140H6Z M94 0H101L55 140H48Z" fill="$edge" '
+      'fill-opacity="0.17"/>'
       '<path d="M0 90H120V114H0Z" fill="$ink"/>'
+      '<path d="M0 91H120V93H0Z" fill="$edge" fill-opacity="0.28"/>'
+      '<path d="M0 114H120V117H0Z" fill="$ink" fill-opacity="0.35"/>'
+      '<path d="M-20 -20H140V170H-20Z$shape" fill-rule="evenodd" '
+      'fill="$ink" fill-opacity="0.42" transform="translate(0 -8)"/>'
+      '<path d="M-20 -20H140V170H-20Z$shape" fill-rule="evenodd" '
+      'fill="$edge" fill-opacity="0.6" transform="translate(0 5)"/>'
       '</g>'
       '<path d="$shape" fill="none" stroke="$ink" stroke-width="4" '
       'stroke-linejoin="round"/>'
       '<circle cx="60" cy="$medallionY" r="19" fill="$ink" '
       'stroke="$paper" stroke-width="2"/>'
+      '<circle cx="60" cy="$medallionY" r="15.5" fill="none" stroke="$paper" '
+      'stroke-opacity="0.22" stroke-width="1"/>'
       '<g transform="translate(${60 - center.dx} ${medallionY - center.dy})">'
       '<path d="$icon" fill="$paper" fill-rule="evenodd"/></g>'
       '</svg>';
 }
+
+/// The dots of ink of a crest, bigger to the foot and to the right.
+final _dots = () {
+  final path = StringBuffer();
+  const step = 8.0;
+  var row = 0;
+  for (var y = 138.0; y > 0; y -= step * .87, row++) {
+    for (var x = row.isOdd ? step / 2 : 0.0; x < 124; x += step) {
+      final r = 3.6 * (.62 * x / 120 + .5 - (138 - y) / 138);
+      if (r < .5) continue;
+      final d = r.toStringAsFixed(1), w = (2 * r).toStringAsFixed(1);
+      path.write(
+        'M${(x - r).toStringAsFixed(1)} ${y.toStringAsFixed(1)}'
+        'a$d $d 0 1 0 $w 0a$d $d 0 1 0 -$w 0Z',
+      );
+    }
+  }
+  return path.toString();
+}();
 
 String _shapePath(CrestShape shape) => switch (shape) {
   CrestShape.shield =>

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../app/haptics.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/score_board.dart';
+import '../../app/widgets/slab.dart';
 import '../../core/models/formation.dart';
 import '../../core/models/tactic.dart';
 import '../match/pitch_painter.dart';
@@ -100,7 +101,7 @@ class _ChoiceBarState<T> extends State<ChoiceBar<T>> {
             right: 8,
             top: 2,
             bottom: 2,
-            child: ColoredBox(color: FbdColors.ink),
+            child: InkBar(),
           ),
           Positioned(
             left: 30,
@@ -211,7 +212,7 @@ class FormationShape extends StatelessWidget {
     spacing: 8,
     children: [
       CustomPaint(size: const Size(34, 48), painter: _ShapePainter(formation)),
-      OutlinedNumber(formation.label, size: 28, outline: 8),
+      PlainNumber(formation.label, size: 28),
     ],
   );
 }
@@ -479,20 +480,19 @@ class _ReadyButtonState extends State<ReadyButton>
                 clipBehavior: Clip.none,
                 children: [
                   const Positioned.fill(
-                    child: ColoredBox(color: FbdColors.accent),
+                    child: CustomPaint(painter: SlabPainter(FbdColors.accent)),
                   ),
                   Positioned(
                     left: side,
                     right: side,
                     top: 0,
-                    bottom: 0,
+                    bottom: 6,
                     child: Center(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: OutlinedNumber(
+                        child: PlainNumber(
                           widget.label.toUpperCase(),
                           size: 26,
-                          outline: 7,
                         ),
                       ),
                     ),
@@ -584,23 +584,23 @@ class AllOutSwitch extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             Positioned.fill(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+              child: Slab(
                 color: colour,
+                lip: 5,
+                child: const SizedBox.expand(),
               ),
             ),
             Positioned(
               left: 38,
               right: 38,
               top: 0,
-              bottom: 0,
+              bottom: 5,
               child: Center(
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: OutlinedNumber(
+                  child: PlainNumber(
                     label.toUpperCase(),
                     size: 22,
-                    outline: 6,
                     color: isOn ? FbdColors.paper : FbdColors.disabledText,
                   ),
                 ),

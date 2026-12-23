@@ -116,6 +116,8 @@ class _CardBackPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
     final unit = size.shortestSide;
+    final field = bounds.deflate(unit * .07);
+    final center = bounds.center;
     canvas
       ..drawRect(bounds, Paint()..color = FbdColors.ink)
       ..drawRect(
@@ -124,21 +126,86 @@ class _CardBackPainter extends CustomPainter {
       )
       ..drawRect(bounds.deflate(unit * 0.035), Paint()..color = FbdColors.ink)
       ..save()
-      ..clipRect(bounds.deflate(unit * 0.07));
+      ..clipRect(field);
     final stripe = Paint()
       ..color = FbdColors.accent
       ..strokeWidth = unit * 0.06;
+    // A lit edge along each stripe, so they lie on the card as ribbons.
+    final edge = Paint()
+      ..color = FbdColors.raised.withValues(alpha: .3)
+      ..strokeWidth = unit * .008;
     for (var x = -size.height; x < size.width; x += unit * 0.18) {
-      canvas.drawLine(
-        Offset(x, size.height),
-        Offset(x + size.height, 0),
-        stripe,
+      canvas
+        ..drawLine(Offset(x, size.height), Offset(x + size.height, 0), stripe)
+        ..drawLine(
+          Offset(x - unit * .042, size.height),
+          Offset(x - unit * .042 + size.height, 0),
+          edge,
+        );
+    }
+
+    // The weave of the card's paper.
+    final thread = Paint()
+      ..color = FbdColors.raised.withValues(alpha: .07)
+      ..strokeWidth = 1;
+    for (var y = field.top + 1.5; y < field.bottom; y += 3) {
+      canvas.drawLine(Offset(field.left, y), Offset(field.right, y), thread);
+    }
+    for (var x = field.left + 1.5; x < field.right; x += 3) {
+      canvas.drawLine(Offset(x, field.top), Offset(x, field.bottom), thread);
+    }
+
+    // Dots that grow to the foot, then a light across, as on every print.
+    final step = max(4.0, unit * .05);
+    final dot = Paint()..color = FbdColors.ink.withValues(alpha: .42);
+    var row = 0;
+    for (var y = field.bottom; y > field.top; y -= step * .87, row++) {
+      final up = (field.bottom - y) / field.height;
+      for (
+        var x = field.left + (row.isOdd ? step / 2 : 0);
+        x < field.right + step;
+        x += step
+      ) {
+        final r = step * .48 * (.6 * (x - field.left) / field.width + .45 - up);
+        if (r > .3) canvas.drawCircle(Offset(x, y), r, dot);
+      }
+    }
+    final light = Paint()..color = FbdColors.raised.withValues(alpha: .15);
+    for (final (at, width) in [(.12, .2), (.4, .05)]) {
+      final x = field.left + field.width * at, slant = field.height * .4;
+      canvas.drawPath(
+        Path()..addPolygon([
+          Offset(x + slant, field.top),
+          Offset(x + slant + field.width * width, field.top),
+          Offset(x + field.width * width, field.bottom),
+          Offset(x, field.bottom),
+        ], true),
+        light,
       );
     }
-    canvas
-      ..restore()
-      ..drawCircle(bounds.center, unit * 0.22, Paint()..color = FbdColors.paper)
-      ..drawCircle(bounds.center, unit * 0.17, Paint()..color = FbdColors.ink);
+    canvas.restore();
+
+    // The seal: a gold ring round an engraved ball of ink with a star.
+    void disc(double r, Color color) =>
+        canvas.drawCircle(center, unit * r, Paint()..color = color);
+    disc(.25, FbdColors.ink);
+    disc(.225, FbdColors.tierGold);
+    disc(.18, FbdColors.ink);
+    final ring = Paint()
+      ..color = FbdColors.raised.withValues(alpha: .14)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = unit * .006;
+    for (final r in [.155, .13]) {
+      canvas.drawCircle(center, unit * r, ring);
+    }
+    final star = Path();
+    for (var k = 0; k < 10; k++) {
+      final a = -pi / 2 + k * pi / 5;
+      final at =
+          center + Offset(cos(a), sin(a)) * unit * (k.isEven ? .11 : .045);
+      k == 0 ? star.moveTo(at.dx, at.dy) : star.lineTo(at.dx, at.dy);
+    }
+    canvas.drawPath(star..close(), Paint()..color = FbdColors.paper);
   }
 
   @override

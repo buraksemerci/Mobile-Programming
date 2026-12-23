@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../core/models/club.dart';
 
@@ -48,15 +49,21 @@ class VersusScene extends StatelessWidget {
                 ),
                 child: ClipPath(
                   clipper: _Half(isMine: isMine),
-                  child: ColoredBox(
-                    color: isMine ? FbdColors.ink : FbdColors.accent,
-                    child: Align(
-                      alignment: Alignment(0, isMine ? 0.55 : -0.55),
-                      child: Transform.scale(
-                        scale: 1 + 0.08 * after,
-                        child: _club(isMine ? mine : rival, size),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      InkBar(
+                        color: isMine ? FbdColors.ink : FbdColors.accent,
+                        grain: 2.6,
                       ),
-                    ),
+                      Align(
+                        alignment: Alignment(0, isMine ? 0.55 : -0.55),
+                        child: Transform.scale(
+                          scale: 1 + 0.08 * after,
+                          child: _club(isMine ? mine : rival, size),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

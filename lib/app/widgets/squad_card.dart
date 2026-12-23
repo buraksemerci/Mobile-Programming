@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/keeper.dart';
 import '../../core/models/player_card.dart';
 import '../theme.dart';
+import 'card_finish.dart';
 import 'player_card_view.dart';
 import 'player_portrait.dart';
 
@@ -98,8 +99,8 @@ class _SmallCard extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border.all(color: FbdColors.ink, width: 2),
         ),
-        child: ColoredBox(
-          color: color,
+        child: CustomPaint(
+          painter: CardFoil(color),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: infoAtBottom ? children.reversed.toList() : children,
@@ -109,30 +110,32 @@ class _SmallCard extends StatelessWidget {
     );
   }
 
-  Widget _info() => Container(
-    height: SquadCard._infoHeight,
-    color: FbdColors.raised,
-    padding: const EdgeInsets.only(left: 5),
-    child: Row(
-      spacing: 2,
-      children: [
-        Text(
-          '$overall',
-          style: FbdText.titleM.copyWith(
-            fontSize: 19,
-            letterSpacing: 0,
-            color: FbdColors.ink,
+  Widget _info() => CustomPaint(
+    painter: const CardPaper(FbdColors.raised),
+    child: Container(
+      height: SquadCard._infoHeight,
+      padding: const EdgeInsets.only(left: 5),
+      child: Row(
+        spacing: 2,
+        children: [
+          Text(
+            '$overall',
+            style: FbdText.titleM.copyWith(
+              fontSize: 19,
+              letterSpacing: 0,
+              color: FbdColors.ink,
+            ),
           ),
-        ),
-        Text(
-          position,
-          style: FbdText.labelS.copyWith(
-            fontSize: 10,
-            letterSpacing: -0.3,
-            color: FbdColors.accent,
+          Text(
+            position,
+            style: FbdText.labelS.copyWith(
+              fontSize: 10,
+              letterSpacing: -0.3,
+              color: FbdColors.accent,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 

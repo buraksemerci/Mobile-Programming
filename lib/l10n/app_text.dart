@@ -103,23 +103,29 @@ abstract class AppText {
   /// **'PLAY'**
   String get tabPlay;
 
-  /// No description provided for @tabClub.
+  /// No description provided for @tabKeeper.
   ///
   /// In en, this message translates to:
-  /// **'CLUB'**
-  String get tabClub;
+  /// **'KEEPER'**
+  String get tabKeeper;
 
-  /// No description provided for @tabMatches.
+  /// No description provided for @tabLeague.
   ///
   /// In en, this message translates to:
-  /// **'MATCHES'**
-  String get tabMatches;
+  /// **'LEAGUE'**
+  String get tabLeague;
 
-  /// No description provided for @tabRules.
+  /// No description provided for @soon.
+  ///
+  /// In en, this message translates to:
+  /// **'SOON'**
+  String get soon;
+
+  /// No description provided for @rules.
   ///
   /// In en, this message translates to:
   /// **'RULES'**
-  String get tabRules;
+  String get rules;
 
   /// No description provided for @play.
   ///
@@ -577,6 +583,12 @@ abstract class AppText {
   /// **'WIDE'**
   String get wide;
 
+  /// No description provided for @penalties.
+  ///
+  /// In en, this message translates to:
+  /// **'Penalties'**
+  String get penalties;
+
   /// No description provided for @halfTime.
   ///
   /// In en, this message translates to:
@@ -811,12 +823,6 @@ abstract class AppText {
   /// **'Bid {amount}'**
   String bid(int amount);
 
-  /// No description provided for @boostsDone.
-  ///
-  /// In en, this message translates to:
-  /// **'Done'**
-  String get boostsDone;
-
   /// Slides across the table when every card is sold.
   ///
   /// In en, this message translates to:
@@ -828,6 +834,264 @@ abstract class AppText {
   /// In en, this message translates to:
   /// **'Finding a rival'**
   String get searching;
+
+  /// No description provided for @leagueFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Found a league'**
+  String get leagueFound;
+
+  /// No description provided for @leagueJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join with a code'**
+  String get leagueJoin;
+
+  /// No description provided for @leagueName.
+  ///
+  /// In en, this message translates to:
+  /// **'League name'**
+  String get leagueName;
+
+  /// No description provided for @leagueCode.
+  ///
+  /// In en, this message translates to:
+  /// **'League code'**
+  String get leagueCode;
+
+  /// No description provided for @leagueTable.
+  ///
+  /// In en, this message translates to:
+  /// **'TABLE'**
+  String get leagueTable;
+
+  /// No description provided for @leagueChat.
+  ///
+  /// In en, this message translates to:
+  /// **'CHAT'**
+  String get leagueChat;
+
+  /// No description provided for @leavePlace.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave'**
+  String get leavePlace;
+
+  /// No description provided for @playedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'P'**
+  String get playedShort;
+
+  /// No description provided for @differenceShort.
+  ///
+  /// In en, this message translates to:
+  /// **'GD'**
+  String get differenceShort;
+
+  /// No description provided for @pointsShort.
+  ///
+  /// In en, this message translates to:
+  /// **'PTS'**
+  String get pointsShort;
+
+  /// No description provided for @wantsMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'WANTS A MATCH'**
+  String get wantsMatch;
+
+  /// No description provided for @message.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get message;
+
+  /// No description provided for @send.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get send;
+
+  /// No description provided for @accept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept'**
+  String get accept;
+
+  /// No description provided for @decline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get decline;
+
+  /// No description provided for @errorNoLeague.
+  ///
+  /// In en, this message translates to:
+  /// **'No league with this code'**
+  String get errorNoLeague;
+
+  /// No description provided for @errorLeagueFull.
+  ///
+  /// In en, this message translates to:
+  /// **'The league is full'**
+  String get errorLeagueFull;
+
+  /// No description provided for @leagueCup.
+  ///
+  /// In en, this message translates to:
+  /// **'CUP'**
+  String get leagueCup;
+
+  /// No description provided for @callMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for a match'**
+  String get callMatch;
+
+  /// No description provided for @callBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back'**
+  String get callBack;
+
+  /// No description provided for @looksForMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'LOOKS FOR A MATCH'**
+  String get looksForMatch;
+
+  /// No description provided for @cupMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'CUP MATCH'**
+  String get cupMatch;
+
+  /// No description provided for @cupFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Found a cup'**
+  String get cupFound;
+
+  /// No description provided for @cupStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Make the draw'**
+  String get cupStart;
+
+  /// No description provided for @cupJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join the cup'**
+  String get cupJoin;
+
+  /// No description provided for @cupEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End the cup'**
+  String get cupEnd;
+
+  /// No description provided for @cupWait.
+  ///
+  /// In en, this message translates to:
+  /// **'WAITING FOR A RIVAL'**
+  String get cupWait;
+
+  /// No description provided for @cupChampion.
+  ///
+  /// In en, this message translates to:
+  /// **'CHAMPION'**
+  String get cupChampion;
+
+  /// No description provided for @callAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'YOUR MATCH IS ON'**
+  String get callAccepted;
+
+  /// No description provided for @friends.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get friends;
+
+  /// No description provided for @friendCode6.
+  ///
+  /// In en, this message translates to:
+  /// **'Friend code'**
+  String get friendCode6;
+
+  /// No description provided for @myCode.
+  ///
+  /// In en, this message translates to:
+  /// **'YOUR CODE'**
+  String get myCode;
+
+  /// No description provided for @addFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a friend'**
+  String get addFriend;
+
+  /// No description provided for @removeFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get removeFriend;
+
+  /// No description provided for @askMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite to a match'**
+  String get askMatch;
+
+  /// No description provided for @errorNoFriend.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody has this code'**
+  String get errorNoFriend;
+
+  /// No description provided for @leaveMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'LEAVE THE MATCH?'**
+  String get leaveMatch;
+
+  /// No description provided for @yes.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes'**
+  String get yes;
+
+  /// No description provided for @no.
+  ///
+  /// In en, this message translates to:
+  /// **'No'**
+  String get no;
+
+  /// No description provided for @music.
+  ///
+  /// In en, this message translates to:
+  /// **'Music'**
+  String get music;
+
+  /// No description provided for @sound.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound'**
+  String get sound;
+
+  /// No description provided for @cupNews.
+  ///
+  /// In en, this message translates to:
+  /// **'NEW CUP'**
+  String get cupNews;
+
+  /// No description provided for @cupDrawn.
+  ///
+  /// In en, this message translates to:
+  /// **'THE DRAW IS MADE'**
+  String get cupDrawn;
 }
 
 class _AppTextDelegate extends LocalizationsDelegate<AppText> {

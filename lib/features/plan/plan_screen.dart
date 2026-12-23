@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../app/text.dart';
 import '../../app/haptics.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/score_board.dart';
 import '../../app/widgets/squad_card.dart';
@@ -285,7 +286,7 @@ class _PlanScreenState extends State<PlanScreen> with TickerProviderStateMixin {
                 ),
                 Positioned.fromRect(
                   rect: layout.bench,
-                  child: const ColoredBox(color: FbdColors.textSecondary),
+                  child: const InkBar(color: FbdColors.textSecondary),
                 ),
                 Positioned.fromRect(
                   rect: layout.handle.shift(
@@ -396,8 +397,8 @@ class _PlanScreenState extends State<PlanScreen> with TickerProviderStateMixin {
         : (max(0, left) / 1000).ceil();
     return Row(
       children: [
-        // No way out once in the match: it would break the symmetry, and
-        // leaving a match against the bot is thought over later.
+        // Room for the way out of a match against the bot.
+        if (widget.onLeave != null) const SizedBox(width: 38),
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) {

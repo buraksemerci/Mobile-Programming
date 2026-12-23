@@ -50,7 +50,7 @@ class Lesson {
 
 /// A draft of three cards that follows a script. Its clock stands still during
 /// a [lesson], and everything on the table with it.
-class TutorialRoom implements MatchRoom {
+class TutorialRoom with NoDuel implements MatchRoom {
   TutorialRoom({required List<PlayerCard> players, required this.clubs})
     : _state = ValueNotifier(
         _engine.start(

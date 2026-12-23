@@ -6,6 +6,7 @@ import '../../app/haptics.dart';
 import '../../app/stage.dart';
 import '../../app/text.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/choice.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_button.dart';
@@ -170,7 +171,7 @@ class _CrestScreenState extends State<CrestScreen> {
             right: 0,
             top: 64,
             height: 72,
-            child: ColoredBox(color: FbdColors.ink),
+            child: InkBar(),
           ),
           Center(
             child: Halo(

@@ -5,14 +5,15 @@ import 'package:flutter/material.dart';
 import '../haptics.dart';
 import '../theme.dart';
 import 'halo.dart';
+import 'slab.dart';
 
 enum FbdButtonStyle { primary, secondary, tertiary }
 
-/// Button of the design system: a block of one colour without a frame, an
+/// Button of the design system: a thick block of one colour (see [Slab]), an
 /// outlined word in the middle and, if given, an object sticking out at the
 /// left with the button's colour round it. It goes down a little when
 /// pressed. Disabled when [onPressed] is null.
-class FbdButton extends StatefulWidget {
+class FbdButton extends StatelessWidget {
   const FbdButton(
     this.label, {
     super.key,
@@ -35,16 +36,9 @@ class FbdButton extends StatefulWidget {
   final Widget? icon;
 
   @override
-  State<FbdButton> createState() => _FbdButtonState();
-}
-
-class _FbdButtonState extends State<FbdButton> {
-  bool _isDown = false;
-
-  @override
   Widget build(BuildContext context) {
-    final isEnabled = widget.onPressed != null;
-    final fill = switch (widget.style) {
+    final isEnabled = onPressed != null;
+    final fill = switch (style) {
       _ when !isEnabled => FbdColors.disabledFill,
       FbdButtonStyle.primary => FbdColors.accent,
       FbdButtonStyle.secondary || FbdButtonStyle.tertiary => FbdColors.ink,
@@ -52,39 +46,32 @@ class _FbdButtonState extends State<FbdButton> {
     final foreground = isEnabled ? FbdColors.paper : FbdColors.disabledText;
     final isTurkish =
         Localizations.maybeLocaleOf(context)?.languageCode == 'tr';
-    final word = isTurkish
-        ? nameUpperCase(widget.label)
-        : widget.label.toUpperCase();
-    final side = widget.icon == null ? 12.0 : 44.0;
+    final word = isTurkish ? nameUpperCase(label) : label.toUpperCase();
+    final side = icon == null ? 12.0 : 44.0;
 
     return Semantics(
       button: true,
       enabled: isEnabled,
-      label: widget.semanticsLabel ?? widget.label,
+      label: semanticsLabel ?? label,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: isEnabled ? (_) => setState(() => _isDown = true) : null,
-        onTapCancel: () => setState(() => _isDown = false),
-        onTapUp: (_) => setState(() => _isDown = false),
+      child: Pressable(
         onTap: isEnabled
             ? () {
                 Haptics.select();
-                widget.onPressed!();
+                onPressed!();
               }
             : null,
-        child: AnimatedSlide(
-          duration: const Duration(milliseconds: 90),
-          offset: Offset(0, _isDown ? .05 : 0),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56, minWidth: 56),
+        builder: (context, isDown) => ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56, minWidth: 56),
+          child: Slab(
+            color: fill,
+            isDown: isDown,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
-                Positioned.fill(child: ColoredBox(color: fill)),
                 Padding(
-                  padding: EdgeInsets.symmetric(horizontal: side, vertical: 8),
+                  padding: EdgeInsets.symmetric(horizontal: side, vertical: 7),
                   child: Center(
                     heightFactor: 1,
                     child: FittedBox(
@@ -92,19 +79,16 @@ class _FbdButtonState extends State<FbdButton> {
                       child: Text(
                         word,
                         maxLines: 1,
-                        style: outlined(
-                          FbdText.titleM.copyWith(
-                            fontSize: 20,
-                            height: 1.2,
-                            color: foreground,
-                          ),
-                          width: isEnabled ? 5 : 0,
+                        style: FbdText.titleM.copyWith(
+                          fontSize: 20,
+                          height: 1.2,
+                          color: foreground,
                         ),
                       ),
                     ),
                   ),
                 ),
-                if (widget.icon case final icon?)
+                if (icon case final icon?)
                   Positioned(
                     left: 6,
                     top: -16,

@@ -1,3 +1,3 @@
 # features/plan
 
-Plan screen: formation, positions, tactic (D).
+Team set-up before the match and at half time, and its view model.

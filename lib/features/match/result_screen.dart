@@ -3,8 +3,10 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/haptics.dart';
+import '../../app/sounds.dart';
 import '../../app/text.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
@@ -38,6 +40,8 @@ class ResultScreen extends StatefulWidget {
     this.keeper,
     this.gift,
     this.giftKey,
+    this.isMine = true,
+    this.isNew = false,
   });
 
   final Map<Side, Club> clubs;
@@ -48,6 +52,12 @@ class ResultScreen extends StatefulWidget {
   /// Null for a past match, which can only be closed.
   final VoidCallback? onAgain;
   final VoidCallback onHome;
+
+  /// Whether I played it; otherwise the winner is called by his name.
+  final bool isMine;
+
+  /// Just played, not looked up.
+  final bool isNew;
 
   /// My own keeper.
   final KeeperLook? keeper;
@@ -79,6 +89,12 @@ class _ResultScreenState extends State<ResultScreen>
   @override
   void initState() {
     super.initState();
+    if (widget.isNew && widget.result.winner != null) {
+      Sounds.play(
+        widget.result.winner == widget.me ? Sound.win : Sound.lose,
+        volume: .8,
+      );
+    }
     if (widget.gift == null) return;
     // The gift comes last, when the numbers have been told.
     _show.addStatusListener((status) {
@@ -119,6 +135,8 @@ class _ResultScreenState extends State<ResultScreen>
     final result = widget.result, me = widget.me;
     final (title, colour) = result.winner == null
         ? (context.text.draw, FbdColors.disabledText)
+        : !widget.isMine
+        ? (nameUpperCase(widget.clubs[result.winner]!.name), FbdColors.tierGold)
         : result.winner == me
         ? (context.text.youWin, FbdColors.tierGold)
         : (context.text.youLose, FbdColors.accent);
@@ -286,17 +304,19 @@ class _ResultScreenState extends State<ResultScreen>
                 (MediaQuery.sizeOf(context).width + 40) * (1 - _part(2.6)),
                 0,
               ),
-              child: Container(
-                color: FbdColors.ink,
-                alignment: Alignment.center,
-                padding: const EdgeInsets.only(left: 130, right: 20),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    StoryWords.of(context).gift,
-                    style: FbdText.titleL.copyWith(
-                      height: 1.2,
-                      color: FbdColors.coinLight,
+              child: CustomPaint(
+                painter: const SlabPainter(FbdColors.ink, lip: 0),
+                child: Container(
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.only(left: 130, right: 20),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      StoryWords.of(context).gift,
+                      style: FbdText.titleL.copyWith(
+                        height: 1.2,
+                        color: FbdColors.coinLight,
+                      ),
                     ),
                   ),
                 ),
@@ -412,7 +432,7 @@ class _ResultScreenState extends State<ResultScreen>
             right: 0,
             top: cardSize.height / 2 - 34,
             height: 68,
-            child: const ColoredBox(color: FbdColors.ink),
+            child: const InkBar(),
           ),
           Positioned(
             left: 0,
@@ -484,7 +504,7 @@ class _ResultScreenState extends State<ResultScreen>
                               size: const Size(22, 22),
                               painter: _FeatIcon(feat),
                             ),
-                            OutlinedNumber('$count', size: 22, outline: 6),
+                            PlainNumber('$count', size: 22),
                           ],
                         ),
                       ),

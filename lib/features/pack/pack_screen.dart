@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/haptics.dart';
+import '../../app/sounds.dart';
 import '../../app/text.dart';
 import '../../app/theme.dart';
 import '../../core/models/club.dart';
@@ -75,6 +76,7 @@ class _PackScreenState extends State<PackScreen> with TickerProviderStateMixin {
       // Every tap is seen, however quick they come.
       if (_hit.value < .5) return;
       setState(() => _taps++);
+      Sounds.play(Sound.kick, volume: .5 + .15 * _taps);
       _pack.rises[_taps - 1] ? Haptics.heavy() : Haptics.light();
       _hit.forward(from: 0).whenCompleteOrCancel(() {
         if (mounted && _taps == _pack.rises.length && _hit.isCompleted) _tear();
@@ -94,6 +96,7 @@ class _PackScreenState extends State<PackScreen> with TickerProviderStateMixin {
         ),
       );
     }
+    Sounds.play(Sound.pack);
     await _open.forward().orCancel.catchError((_) {});
     if (!mounted) return;
     Haptics.heavy();

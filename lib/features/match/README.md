@@ -1,3 +1,3 @@
 # features/match
 
-Match commentary, penalties and result screens (C).
+Meeting the rival, the live match, penalties and the result.

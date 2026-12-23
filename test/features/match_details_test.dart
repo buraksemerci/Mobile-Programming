@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:football_blind_draft/app/widgets/club_crest.dart';
 import 'package:football_blind_draft/app/widgets/outcome_medal.dart';
 import 'package:football_blind_draft/core/models/club.dart';
 import 'package:football_blind_draft/core/models/match_record.dart';
@@ -58,11 +59,7 @@ void main() {
     return GameStore(await SharedPreferences.getInstance());
   }
 
-  Future<void> openHome(
-    WidgetTester tester,
-    GameStore store,
-    HomeTab tab,
-  ) async {
+  Future<void> openHome(WidgetTester tester, GameStore store) async {
     await tester.pumpWidget(
       testApp(
         HomeScreen(
@@ -76,7 +73,7 @@ void main() {
       ),
     );
     await settle(tester);
-    await tester.tap(find.text(tab == HomeTab.club ? 'CLUB' : 'MATCHES').last);
+    await tester.tap(find.byType(ClubCrest).last);
     await settle(tester);
   }
 
@@ -119,7 +116,7 @@ void main() {
           ),
         ),
       ]);
-      await openHome(tester, store, HomeTab.matches);
+      await openHome(tester, store);
       expect(find.byType(OutcomeMedal), findsNWidgets(2));
       expect(find.text('›'), findsOneWidget);
 
@@ -146,7 +143,7 @@ void main() {
     testWidgets('the club shows its numbers on a $name', (tester) async {
       useScreen(tester, size);
       final store = await createStore([match(botClubs[1])]);
-      await openHome(tester, store, HomeTab.club);
+      await openHome(tester, store);
       expect(find.text('GOALS / MATCH'), findsOneWidget);
       expect(find.text('2.0'), findsWidgets);
       expect(find.text('2–1'), findsWidgets);
@@ -157,7 +154,7 @@ void main() {
 
   testWidgets('a new club shows no second bar', (tester) async {
     useScreen(tester, const Size(402, 874));
-    await openHome(tester, await createStore([]), HomeTab.club);
+    await openHome(tester, await createStore([]));
     expect(find.text('PLAYED'), findsOneWidget);
     expect(find.text('GOALS / MATCH'), findsNothing);
     expect(find.byType(OutcomeMedal), findsNothing);

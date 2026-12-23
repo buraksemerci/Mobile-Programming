@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/club.dart';
 import '../theme.dart';
 import 'club_crest.dart';
+import 'slab.dart';
 
 /// The match board: an ink bar that runs under both crests and wraps round
 /// them, as round the score that grows out of it. Drawn at 112 high; [inside]
@@ -44,7 +45,7 @@ class ScoreBoard extends StatelessWidget {
         right: 24,
         top: barTop,
         height: barHeight,
-        child: ColoredBox(color: FbdColors.ink),
+        child: InkBar(),
       ),
       for (final (club, isLeft) in [(left, true), (right, false)])
         Positioned(
@@ -96,7 +97,28 @@ class ScoreBoard extends StatelessWidget {
   );
 }
 
-/// A number as on the board: light, with a thick ink outline.
+/// A number that lies on one flat colour: no outline.
+class PlainNumber extends StatelessWidget {
+  const PlainNumber(
+    this.text, {
+    super.key,
+    required this.size,
+    this.color = FbdColors.paper,
+  });
+
+  final String text;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: FbdText.titleL.copyWith(fontSize: size, height: 1, color: color),
+  );
+}
+
+/// A number as on the board: light, with a thick ink outline. Only for what
+/// sticks out of its bar or stands over a moving scene.
 class OutlinedNumber extends StatelessWidget {
   const OutlinedNumber(
     this.text, {

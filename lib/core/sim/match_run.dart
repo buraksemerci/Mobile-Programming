@@ -25,7 +25,9 @@ class MatchRun {
     return _result();
   }
 
-  MatchResult secondHalf(Map<Side, TeamPlan> after) {
+  /// Without [hasShootout] a level match has no winner yet: the players take
+  /// the kicks themselves.
+  MatchResult secondHalf(Map<Side, TeamPlan> after, {bool hasShootout = true}) {
     for (final side in Side.values) {
       final off = [
         for (final card in before[side]!.lineup)
@@ -57,7 +59,7 @@ class MatchRun {
       _periods.add(_engine.play());
       _events.addAll(_convert(_periods.last));
       _events.add(const MatchEvent(120, MatchEventType.fullTime));
-      if (_engine.score[0] == _engine.score[1]) {
+      if (hasShootout && _engine.score[0] == _engine.score[1]) {
         penalties = [
           for (final (side, id, scored) in _engine.shootout())
             PenaltyKick(side, id, scored: scored),

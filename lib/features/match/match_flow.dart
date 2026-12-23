@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../app/widgets/leave_match.dart';
 import '../../core/draft/auction_state.dart';
 import '../../core/models/club.dart';
 import '../../core/models/match_record.dart';
@@ -20,8 +21,18 @@ import '../plan/plan_view_model.dart';
 import 'match_screen.dart';
 import 'result_screen.dart';
 import 'meet_screen.dart';
+import 'penalty_screen.dart';
 
-enum _Stage { versus, draft, plan, firstHalf, halfTime, secondHalf, result }
+enum _Stage {
+  versus,
+  draft,
+  plan,
+  firstHalf,
+  halfTime,
+  secondHalf,
+  penalties,
+  result,
+}
 
 /// One match from the first handshake to the result. Every stage ends by
 /// itself, so two phones stay together.
@@ -32,6 +43,7 @@ class MatchFlow extends StatefulWidget {
     required this.rival,
     required this.createRoom,
     required this.onAgain,
+    this.onResult,
     this.onGift,
     this.onStage,
     this.searchMs = 0,
@@ -51,7 +63,12 @@ class MatchFlow extends StatefulWidget {
 
   /// Opens the room; the first card is dealt at once.
   final MatchRoom Function() createRoom;
-  final VoidCallback onAgain;
+
+  /// Null when there is no rematch.
+  final VoidCallback? onAgain;
+
+  /// Told the result as soon as it is decided.
+  final ValueChanged<MatchResult>? onResult;
 
   /// Told where the won pack lies as the menu takes over.
   final ValueChanged<Rect>? onGift;
@@ -69,6 +86,9 @@ class _MatchFlowState extends State<MatchFlow> {
   PlanViewModel? _plan;
   MatchResult? _firstHalf;
   MatchResult? _result;
+
+  /// A level match whose shoot-out has yet to be played.
+  MatchResult? _level;
   int _halfTimeEnd = 0;
   final _giftKey = GlobalKey();
   Pack? _gift;
@@ -85,6 +105,23 @@ class _MatchFlowState extends State<MatchFlow> {
   }
 
   void _leave() => Navigator.pop(context);
+
+  bool get _canLeave => _room?.canLeave ?? false;
+
+  /// The shoot-out draws its own, light on the dark stand.
+  bool get _hasCross =>
+      _canLeave &&
+      _stage != _Stage.versus &&
+      _stage != _Stage.penalties &&
+      _stage != _Stage.result;
+
+  void _giveUp() {
+    if (mounted && _stage != _Stage.result) _leave();
+  }
+
+  Future<void> _ask() async {
+    if (await askToLeave(context)) _giveUp();
+  }
 
   void _home() {
     final place = _gift == null ? null : placeOnScreen(_giftKey);
@@ -124,7 +161,7 @@ class _MatchFlowState extends State<MatchFlow> {
   Future<void> _playOn(TeamPlan plan) async {
     final result = await _room!.submitHalfTimePlan(plan);
     if (!mounted || _result != null) return;
-    _save(result);
+    _room!.duel == null ? _save(result) : _level = result;
     setState(() => _stage = _Stage.secondHalf);
   }
 
@@ -138,6 +175,7 @@ class _MatchFlowState extends State<MatchFlow> {
 
   void _save(MatchResult result) {
     _result = result;
+    widget.onResult?.call(result);
     // Saved before it is shown: closing the app does not undo a defeat.
     widget.store.addMatch(
       MatchRecord(
@@ -182,7 +220,20 @@ class _MatchFlowState extends State<MatchFlow> {
       duration: _stage != _Stage.result
           ? Duration.zero
           : const Duration(milliseconds: 300),
-      child: KeyedSubtree(key: ValueKey(_stage), child: _screen()),
+      child: KeyedSubtree(
+        key: ValueKey(_stage == _Stage.penalties ? _Stage.secondHalf : _stage),
+        child: Stack(
+          children: [
+            Positioned.fill(child: _screen()),
+            if (_hasCross)
+              Positioned(
+                left: 8,
+                top: MediaQuery.paddingOf(context).top,
+                child: LeaveCross(onLeave: _giveUp),
+              ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -197,7 +248,11 @@ class _MatchFlowState extends State<MatchFlow> {
         onDone: _startDraft,
       ),
     ),
-    _Stage.draft => DraftScreen(room: _room!, onFinished: _startPlan),
+    _Stage.draft => DraftScreen(
+      room: _room!,
+      onFinished: _startPlan,
+      onLeave: _canLeave ? _ask : null,
+    ),
     _Stage.plan => _planScreen(
       timeLeft: _planTimeLeft,
       onReady: _play,
@@ -214,10 +269,33 @@ class _MatchFlowState extends State<MatchFlow> {
       timeLeft: () => _halfTimeEnd - _room!.now(),
       onReady: _playOn,
     ),
-    _Stage.secondHalf => _matchScreen(
-      _result!,
-      from: 1,
-      onOver: () => setState(() => _stage = _Stage.result),
+    // The kicks come up over the match that has just ended.
+    _Stage.secondHalf || _Stage.penalties => Stack(
+      children: [
+        Positioned.fill(
+          child: _matchScreen(
+            _level ?? _result!,
+            from: 1,
+            onOver: () => setState(
+              () => _stage = _level == null ? _Stage.result : _Stage.penalties,
+            ),
+          ),
+        ),
+        if (_stage == _Stage.penalties)
+          Positioned.fill(
+            child: PenaltyScreen(
+              clubs: _room!.clubs,
+              me: _me,
+              duel: _room!.duel!,
+              rivalZone: _room!.rivalZone,
+              keeper: widget.store.keeper,
+              onDecided: (kicks) => _save(_level!.withPenalties(kicks)),
+              onOver: () => setState(() => _stage = _Stage.result),
+              // A decided match can no longer be given up.
+              onLeave: _canLeave && _result == null ? _giveUp : null,
+            ),
+          ),
+      ],
     ),
     _Stage.result => ResultScreen(
       clubs: _room!.clubs,
@@ -226,6 +304,7 @@ class _MatchFlowState extends State<MatchFlow> {
       players: _players,
       onAgain: widget.onAgain,
       onHome: _home,
+      isNew: true,
       keeper: widget.store.keeper,
       gift: _gift,
       giftKey: _giftKey,
@@ -249,7 +328,7 @@ class _MatchFlowState extends State<MatchFlow> {
     halfTime: halfTime,
     // The bot waits as long as it takes.
     remainingMs: _room!.canLeave ? null : timeLeft,
-    onLeave: _room!.canLeave ? _leave : null,
+    onLeave: _canLeave ? _ask : null,
     onReady: onReady,
   );
 
@@ -259,6 +338,8 @@ class _MatchFlowState extends State<MatchFlow> {
     int from = 0,
     bool isHalfTime = false,
   }) => MatchScreen(
+    keeper: widget.store.keeper,
+    hasCross: _canLeave,
     clubs: _room!.clubs,
     me: _me,
     result: result,

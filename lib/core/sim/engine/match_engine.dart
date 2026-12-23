@@ -6,6 +6,7 @@ import '../../models/player_card.dart';
 import '../../models/side.dart';
 import '../../models/tactic.dart';
 import '../../models/team_plan.dart';
+import '../penalty_duel.dart';
 import '../team_score.dart';
 import 'exact_math.dart';
 
@@ -1374,15 +1375,7 @@ class MatchEngine {
     final scored = {Side.home: 0, Side.away: 0},
         taken = {Side.home: 0, Side.away: 0};
     final kicks = <(Side, String, bool)>[];
-    bool decided() {
-      final lead = scored[first]! - scored[first.other]!;
-      if (taken[first]! >= 5 && taken[first] == taken[first.other])
-        return lead != 0;
-      if (taken[first]! > 5) return false;
-      return lead > 5 - taken[first.other]! || -lead > 5 - taken[first]!;
-    }
-
-    while (!decided()) {
+    while (!isShootoutDecided(first, scored, taken)) {
       final side = taken[first] == taken[first.other] ? first : first.other;
       final taker = takers[side]![taken[side]! % takers[side]!.length];
       final isGoal = _r() < penaltyChance(taker, plans[side.other]!);

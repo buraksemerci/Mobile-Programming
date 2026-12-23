@@ -188,7 +188,8 @@ class _MeetScreenState extends State<MeetScreen>
               if (widget.onCancel != null)
                 Positioned(
                   left: -12,
-                  top: screen.top + 8 - 60 * (1 - up) - 60 * (1 - searchAway),
+                  // Where every screen has its cross.
+                  top: (screen.top - 48) * (2 - up - searchAway),
                   child: FbdIconButton(
                     'close',
                     label: context.text.close,

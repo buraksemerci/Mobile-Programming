@@ -169,7 +169,7 @@ void main() {
       expect(find.byType(Guide), findsNothing);
       expect(find.text('KUZEY BOĞAZ SK'), findsOneWidget);
 
-      for (final tab in ['CLUB', 'MATCHES', 'RULES', 'PLAY']) {
+      for (final tab in ['KEEPER', 'LEAGUE', 'PLAY']) {
         await tester.tap(find.text(tab).last);
         // The open tab's parts leave, the new tab's come in.
         for (var i = 0; i < 10; i++) {
@@ -212,6 +212,46 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the tutorial is played again without the settings under it', (
+    tester,
+  ) async {
+    useScreen(tester, const Size(402, 874));
+    final store = await openApp(tester, {
+      'tutorialDone': true,
+      'language': 'en',
+    });
+    await store.saveKeeper(keeper);
+    await store.saveClub(club);
+    await until(tester, find.byType(HomeScreen), seconds: 10);
+    Future<void> settle() async {
+      await tester.pump();
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await settle();
+    await tester.tap(find.byTooltip('SETTINGS'));
+    await settle();
+    final title = find.text('SETTINGS');
+    final isShown = tester.getRect(title);
+    final screen = Offset.zero & const Size(402, 874);
+    expect(screen.overlaps(isShown), isTrue);
+    await tester.tap(find.text('PLAY THE TUTORIAL'));
+    await until(tester, find.byType(TutorialScreen), seconds: 3);
+    // Not a trace of the settings on the table.
+    for (var i = 0; i < 8; i++) {
+      expect(screen.overlaps(tester.getRect(title)), isFalse);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await until(tester, find.text('Skip'), seconds: 10);
+    await tester.tap(find.text('Skip'));
+    await settle();
+    expect(find.byType(TutorialScreen), findsNothing);
+    expect(tester.getRect(title), isShown);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a club from before the story starts over', (tester) async {
     useScreen(tester, const Size(402, 874));
     final store = await openApp(tester, {
@@ -250,17 +290,23 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('AYARLAR'), findsOneWidget);
-    await tester.tap(find.byType(Switch));
-    await tester.pump();
-    expect((store.language, store.hasVibration), ('tr', false));
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byType(Switch).at(i));
+      await tester.pump();
+    }
+    expect(store.language, 'tr');
+    expect(
+      (store.hasMusic, store.hasSound, store.hasVibration),
+      (false, false, false),
+    );
     await tester.tap(find.byTooltip('Kapat'));
     await tester.pump();
     for (var i = 0; i < 12; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.text('OYNA'), findsWidgets);
-    for (final tab in ['KULÜP', 'MAÇLAR', 'KURALLAR']) {
-      await tester.tap(find.text(tab));
+    for (final tab in ['KALECİ', 'LİG', 'OYNA']) {
+      await tester.tap(find.text(tab).last);
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 100));
       }

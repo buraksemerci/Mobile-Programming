@@ -10,6 +10,7 @@ import 'package:football_blind_draft/core/models/match_record.dart';
 import 'package:football_blind_draft/core/models/side.dart';
 import 'package:football_blind_draft/features/match/match_flow.dart';
 import 'package:football_blind_draft/features/match/match_screen.dart';
+import 'package:football_blind_draft/features/match/penalty_screen.dart';
 import 'package:football_blind_draft/features/match/result_screen.dart';
 import 'package:football_blind_draft/features/plan/plan_screen.dart';
 import 'package:football_blind_draft/services/bot_match_room.dart';
@@ -28,9 +29,11 @@ void main() {
     crest: starterCrests.first,
   );
 
-  for (final (name, size) in [
-    ('iPhone 17', const Size(402, 874)),
-    ('small phone', const Size(360, 640)),
+  for (final (name, size, seed, isLevel) in [
+    ('iPhone 17', const Size(402, 874), 5, false),
+    ('small phone', const Size(360, 640), 5, false),
+    // Level after 90 minutes: the penalties are played on the way.
+    ('iPhone 17, with penalties', const Size(402, 874), 3, true),
   ]) {
     testWidgets('a match against the bot runs to the result on a $name', (
       tester,
@@ -50,7 +53,7 @@ void main() {
             createRoom: () => BotMatchRoom(
               players: players,
               clubs: {Side.home: club, Side.away: botClubs.first},
-              random: Random(5),
+              random: Random(seed),
               clock: () => tester.binding.clock.now().millisecondsSinceEpoch,
             ),
           ),
@@ -64,6 +67,7 @@ void main() {
         MatchScreen,
         PlanScreen,
         MatchScreen,
+        if (isLevel) PenaltyScreen,
         ResultScreen,
       ]) {
         var steps = 0;
@@ -88,6 +92,8 @@ void main() {
       }
       await tester.pump(const Duration(milliseconds: 500));
       expect(store.matches, hasLength(1));
+      expect(store.matches.single.hasPenalties, isLevel);
+      if (isLevel) expect(store.matches.single.outcome, isNot(Outcome.draw));
       final title = switch (store.matches.single.outcome) {
         Outcome.win => 'YOU WIN',
         Outcome.draw => 'DRAW',

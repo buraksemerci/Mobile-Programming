@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:football_blind_draft/app/stage.dart';
 import 'package:football_blind_draft/core/models/club.dart';
 import 'package:football_blind_draft/core/models/keeper_boost.dart';
 import 'package:football_blind_draft/core/models/match_record.dart';
 import 'package:football_blind_draft/features/home/home_screen.dart';
-import 'package:football_blind_draft/features/keeper/boost_screen.dart';
-import 'package:football_blind_draft/features/keeper/keeper_panel.dart';
+import 'package:football_blind_draft/features/keeper/keeper_tab.dart';
 import 'package:football_blind_draft/services/game_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -99,7 +99,18 @@ void main() {
     ) async {
       useScreen(tester, size);
       final store = await createStore();
-      await tester.pumpWidget(testApp(BoostScreen(store: store)));
+      await tester.pumpWidget(
+        testApp(
+          Scaffold(
+            body: Stage(
+              child: ListenableBuilder(
+                listenable: store,
+                builder: (_, _) => KeeperTab(store: store),
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pump();
       await settle(tester);
       expect(tester.takeException(), isNull);
@@ -131,50 +142,46 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       expect(store.boostIds, ['calm_feet', 'sweeper', 'safe_hands']);
 
-      // Scroll through the whole grid to make sure nothing overflows.
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('club_legend')),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pump();
+      // Turn every page to make sure nothing overflows.
+      for (var i = 0; i < 3; i++) {
+        await tester.fling(find.byType(PageView), const Offset(-300, 0), 900);
+        await settle(tester);
+      }
+      expect(find.byKey(const ValueKey('club_legend')), findsOneWidget);
       expect(find.text('0/25'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets(
-    'tapping keeper panel on Play tab opens BoostScreen and returns',
-    (tester) async {
-      useScreen(tester, const Size(402, 874));
-      final store = await createStore();
-      await tester.pumpWidget(
-        testApp(
-          HomeScreen(
-            store: store,
-            onPlay: () async {},
-            onPractice: () async {},
-            onFriend: null,
-            onSettings: () async {},
-          ),
+  testWidgets('the keeper has a tab of its own', (tester) async {
+    useScreen(tester, const Size(402, 874));
+    final store = await createStore();
+    await tester.pumpWidget(
+      testApp(
+        HomeScreen(
+          store: store,
+          onPlay: () async {},
+          onPractice: () async {},
+          onFriend: null,
+          onSettings: () async {},
         ),
-      );
-      await tester.pump();
-      await settle(tester);
+      ),
+    );
+    await tester.pump();
+    await settle(tester);
 
-      await tester.tap(find.byType(KeeperPanel));
-      await settle(tester);
-      expect(find.byType(BoostScreen), findsOneWidget);
+    await tester.tap(find.text('KEEPER'));
+    await settle(tester);
+    expect(find.byType(KeeperTab), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('calm_feet')));
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.text('DONE'));
-      await settle(tester);
+    await tester.tap(find.byKey(const ValueKey('calm_feet')));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('CALM FEET'), findsWidgets);
+    await tester.tap(find.text('PLAY').last);
+    await settle(tester);
 
-      expect(find.byType(BoostScreen), findsNothing);
-      expect(store.boostIds, ['calm_feet', 'sweeper', 'spot_reader']);
-      expect(find.text('CALM FEET'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+    expect(find.byType(KeeperTab), findsNothing);
+    expect(store.boostIds, ['calm_feet', 'sweeper', 'spot_reader']);
+    expect(tester.takeException(), isNull);
+  });
 }

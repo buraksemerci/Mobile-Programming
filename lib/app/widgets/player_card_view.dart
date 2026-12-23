@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/player_card.dart';
 import '../text.dart';
 import '../theme.dart';
+import 'card_finish.dart';
 import 'player_portrait.dart';
 
 extension CardTierLook on CardTier {
@@ -43,7 +44,13 @@ class PlayerCardView extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(width: 140, child: _info(context.text)),
+                  SizedBox(
+                    width: 140,
+                    child: CustomPaint(
+                      painter: const CardPaper(FbdColors.raised),
+                      child: _info(context.text),
+                    ),
+                  ),
                   Expanded(child: _portrait()),
                 ],
               ),
@@ -84,8 +91,8 @@ class PlayerCardView extends StatelessWidget {
   );
 
   Widget _portrait() => ClipRect(
-    child: ColoredBox(
-      color: card.tier.color,
+    child: CustomPaint(
+      painter: CardFoil(card.tier.color),
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
@@ -101,26 +108,28 @@ class PlayerCardView extends StatelessWidget {
     ),
   );
 
-  Widget _nameBand(AppText text) => Container(
-    color: FbdColors.ink,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            nameUpperCase(card.name),
-            style: FbdText.titleL.copyWith(color: FbdColors.paper),
+  Widget _nameBand(AppText text) => CustomPaint(
+    painter: const CardPaper(FbdColors.ink),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 4,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              nameUpperCase(card.name),
+              style: FbdText.titleL.copyWith(color: FbdColors.paper),
+            ),
           ),
-        ),
-        Text(
-          '${text.attackShort} ${card.atk} · ${text.passShort} ${card.pas} · '
-          '${text.defenceShort} ${card.def}',
-          style: FbdText.labelM.copyWith(color: FbdColors.paper),
-        ),
-      ],
+          Text(
+            '${text.attackShort} ${card.atk} · ${text.passShort} ${card.pas} · '
+            '${text.defenceShort} ${card.def}',
+            style: FbdText.labelM.copyWith(color: FbdColors.paper),
+          ),
+        ],
+      ),
     ),
   );
 }

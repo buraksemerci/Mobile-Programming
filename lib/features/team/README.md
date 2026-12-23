@@ -1,3 +1,3 @@
 # features/team
 
-Club identity: name, crest editor, keeper (D).
+Crest editor and club form.

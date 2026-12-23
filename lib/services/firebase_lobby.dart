@@ -34,12 +34,16 @@ class FirebaseLobby implements Lobby {
   static const _letters = 'ABCDEFGHJKLMNPRSTUVYZ';
   static const _timeout = Duration(seconds: 12);
 
+  static String randomCode(Random random, int length) => [
+    for (var i = 0; i < length; i++) _letters[random.nextInt(_letters.length)],
+  ].join();
+
   final FirebaseOptions _options;
   final _random = Random.secure();
-  Future<_Session>? _session;
+  Future<FirebaseSession>? _session;
 
   /// Signs in without an account; the same identity stays on this phone.
-  Future<_Session> _connect() async {
+  Future<FirebaseSession> connect() async {
     if (_session case final session?) return session;
     final session = _session = _signIn();
     try {
@@ -50,7 +54,7 @@ class FirebaseLobby implements Lobby {
     }
   }
 
-  Future<_Session> _signIn() async {
+  Future<FirebaseSession> _signIn() async {
     if (Firebase.apps.isEmpty) {
       await Firebase.initializeApp(options: _options);
     }
@@ -61,17 +65,14 @@ class FirebaseLobby implements Lobby {
     final database = FirebaseDatabase.instance;
     final clock = ServerClock(database);
     await clock.ready.timeout(_timeout);
-    return _Session(user.uid, database, clock);
+    return FirebaseSession(user.uid, database, clock);
   }
 
   @override
   Future<OpenRoom> open(Club club, {required bool isFinal}) async {
-    final session = await _connect();
+    final session = await connect();
     for (var attempt = 0; attempt < 5; attempt++) {
-      final code = [
-        for (var i = 0; i < codeLength; i++)
-          _letters[_random.nextInt(_letters.length)],
-      ].join();
+      final code = randomCode(_random, codeLength);
       final room = session.database.ref('$root/rooms/$code');
       try {
         await room
@@ -96,7 +97,7 @@ class FirebaseLobby implements Lobby {
 
   @override
   Future<RoomLink> join(String code, Club club) async {
-    final session = await _connect();
+    final session = await connect();
     final room = session.database.ref('$root/rooms/$code');
     try {
       final before = (await room.get().timeout(_timeout)).value;
@@ -127,8 +128,8 @@ class FirebaseLobby implements Lobby {
 Object? _versionOf(Map<Object?, Object?> room, Side side) =>
     ((room['clubs']! as Map)[side.name] as Map)['version'];
 
-class _Session {
-  const _Session(this.uid, this.database, this.clock);
+class FirebaseSession {
+  const FirebaseSession(this.uid, this.database, this.clock);
 
   final String uid;
   final FirebaseDatabase database;

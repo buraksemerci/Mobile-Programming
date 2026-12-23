@@ -13,13 +13,16 @@ class AppTextTr extends AppText {
   String get tabPlay => 'OYNA';
 
   @override
-  String get tabClub => 'KULÜP';
+  String get tabKeeper => 'KALECİ';
 
   @override
-  String get tabMatches => 'MAÇLAR';
+  String get tabLeague => 'LİG';
 
   @override
-  String get tabRules => 'KURALLAR';
+  String get soon => 'YAKINDA';
+
+  @override
+  String get rules => 'KURALLAR';
 
   @override
   String get play => 'OYNA';
@@ -250,6 +253,9 @@ class AppTextTr extends AppText {
   String get wide => 'AUT';
 
   @override
+  String get penalties => 'Penaltı';
+
+  @override
   String get halfTime => 'DEVRE ARASI';
 
   @override
@@ -394,11 +400,137 @@ class AppTextTr extends AppText {
   }
 
   @override
-  String get boostsDone => 'Tamam';
-
-  @override
   String get draftDone => 'DRAFT TAMAMLANDI';
 
   @override
   String get searching => 'Rakip aranıyor';
+
+  @override
+  String get leagueFound => 'Lig kur';
+
+  @override
+  String get leagueJoin => 'Kodla katıl';
+
+  @override
+  String get leagueName => 'Lig adı';
+
+  @override
+  String get leagueCode => 'Lig kodu';
+
+  @override
+  String get leagueTable => 'TABLO';
+
+  @override
+  String get leagueChat => 'SOHBET';
+
+  @override
+  String get leavePlace => 'Ayrıl';
+
+  @override
+  String get playedShort => 'O';
+
+  @override
+  String get differenceShort => 'AV';
+
+  @override
+  String get pointsShort => 'P';
+
+  @override
+  String get wantsMatch => 'MAÇ İSTİYOR';
+
+  @override
+  String get message => 'Mesaj';
+
+  @override
+  String get send => 'Gönder';
+
+  @override
+  String get accept => 'Kabul et';
+
+  @override
+  String get decline => 'Reddet';
+
+  @override
+  String get errorNoLeague => 'Bu kodla lig yok';
+
+  @override
+  String get errorLeagueFull => 'Lig dolu';
+
+  @override
+  String get leagueCup => 'KUPA';
+
+  @override
+  String get callMatch => 'Maç iste';
+
+  @override
+  String get callBack => 'Vazgeç';
+
+  @override
+  String get looksForMatch => 'MAÇ ARIYOR';
+
+  @override
+  String get cupMatch => 'KUPA MAÇI';
+
+  @override
+  String get cupFound => 'Kupa kur';
+
+  @override
+  String get cupStart => 'Kurayı çek';
+
+  @override
+  String get cupJoin => 'Kupaya katıl';
+
+  @override
+  String get cupEnd => 'Kupayı bitir';
+
+  @override
+  String get cupWait => 'RAKİP BEKLENİYOR';
+
+  @override
+  String get cupChampion => 'ŞAMPİYON';
+
+  @override
+  String get callAccepted => 'MAÇ TEKLİFİN KABUL EDİLDİ';
+
+  @override
+  String get friends => 'Arkadaşlar';
+
+  @override
+  String get friendCode6 => 'Arkadaş kodu';
+
+  @override
+  String get myCode => 'SENİN KODUN';
+
+  @override
+  String get addFriend => 'Arkadaş ekle';
+
+  @override
+  String get removeFriend => 'Sil';
+
+  @override
+  String get askMatch => 'Maça davet et';
+
+  @override
+  String get errorNoFriend => 'Bu kodla kimse yok';
+
+  @override
+  String get leaveMatch => 'MAÇTAN ÇIKILSIN MI?';
+
+  @override
+  String get yes => 'Evet';
+
+  @override
+  String get no => 'Hayır';
+
+  @override
+  String get music => 'Müzik';
+
+  @override
+  String get sound => 'Ses';
+
+  @override
+  String get cupNews => 'KUPA KURULDU';
+
+  @override
+  String get cupDrawn => 'KURA ÇEKİLDİ';
 }

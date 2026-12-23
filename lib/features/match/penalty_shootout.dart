@@ -3,20 +3,18 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../app/pitch_theme.dart';
-import '../../app/text.dart';
 import '../../app/theme.dart';
-import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../app/widgets/pitch_lines.dart';
 import '../../app/widgets/player_portrait.dart';
-import '../../app/widgets/score_board.dart';
-import '../../app/widgets/squad_card.dart';
 import '../../core/models/club.dart';
+import '../../core/models/keeper.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/sim/match_result.dart';
 import 'penalty_kicks.dart';
+import 'penalty_parts.dart';
 import 'pitch_painter.dart';
 
 /// The shoot-out in front of the goal, kick by kick: the taker comes in, the
@@ -31,6 +29,7 @@ class PenaltyShootout extends StatelessWidget {
     required this.players,
     required this.theme,
     required this.ms,
+    this.keeper,
   });
 
   final Map<Side, Club> clubs;
@@ -41,6 +40,9 @@ class PenaltyShootout extends StatelessWidget {
   final Map<String, PlayerCard> players;
   final PitchTheme theme;
   final double ms;
+
+  /// My own keeper.
+  final KeeperLook? keeper;
 
   /// The scene comes down from the top after the whistle.
   static const _dropAt = 900.0, _dropMs = 600.0;
@@ -58,14 +60,14 @@ class PenaltyShootout extends StatelessWidget {
           final size = box.biggest;
           return Transform.translate(
             offset: Offset(0, -(1 - drop) * size.height),
-            child: SizedBox.fromSize(size: size, child: _scene(context, size)),
+            child: SizedBox.fromSize(size: size, child: _scene(size)),
           );
         },
       ),
     );
   }
 
-  Widget _scene(BuildContext context, Size size) {
+  Widget _scene(Size size) {
     final w = size.width, h = size.height;
     final goal = Rect.fromLTRB(.08 * w, .22 * h, .92 * w, .52 * h);
     final n = kicks.length;
@@ -133,7 +135,11 @@ class PenaltyShootout extends StatelessWidget {
               alignment: Alignment.topCenter,
               minHeight: 0,
               maxHeight: double.infinity,
-              child: KeeperPortrait(kit: Kit.of(keeperClub), width: 92),
+              child: KeeperPortrait(
+                kit: Kit.of(keeperClub),
+                width: 92,
+                face: kick.side == me ? null : this.keeper?.face,
+              ),
             ),
           ),
         ),
@@ -150,10 +156,34 @@ class PenaltyShootout extends StatelessWidget {
             right: 10,
             top: row == 0 ? 10 : 52,
             height: 36,
-            child: _scoreRow(side, decided, number),
+            child: PenaltyRow(
+              club: clubs[side]!,
+              kicks: kicks.take(decided).toList(),
+              side: side,
+              isMine: side == me,
+              round: number ~/ 2 + 1,
+            ),
           ),
-        _taker(kick, t, size),
-        if (isOver) _result(context, kick, t, h),
+        if (players[kick.playerId] case final card?)
+          PenaltyTaker(
+            card: card,
+            club: clubs[kick.side]!,
+            isMine: kick.side == me,
+            width: .62 * w - 14,
+            shown:
+                _ease(t / 380, Curves.easeOutCubic) -
+                _ease((t - 1940) / 260, Curves.easeInCubic),
+          ),
+        if (isOver)
+          PenaltyWord(
+            kick: kick,
+            isGood: (kick.side == me) == kick.scored,
+            top: .57 * h - 40,
+            shown: _ease(
+              (t - PenaltyClock.arrivesAt) / 220,
+              Curves.easeOutBack,
+            ),
+          ),
       ],
     );
   }
@@ -186,153 +216,6 @@ class PenaltyShootout extends StatelessWidget {
         Positioned(left: side, top: top, child: glove(isLeft: true)),
         Positioned(right: side, top: top, child: glove(isLeft: false)),
       ],
-    );
-  }
-
-  /// A crest, the kicks so far and the goals of one side on an ink strip.
-  Widget _scoreRow(Side side, int decided, int number) {
-    final done = kicks.take(decided).toList();
-    final shown = [
-      for (final k in done)
-        if (k.side == side) k,
-    ];
-    // At least five places, one more for every round the series goes on.
-    var places = 5;
-    for (final s in Side.values) {
-      final taken = kicks.take(number + 1).where((k) => k.side == s).length;
-      places = max(places, taken);
-    }
-    final goals = shown.where((k) => k.scored).length;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        const Positioned(
-          left: 14,
-          right: 0,
-          top: 0,
-          bottom: 0,
-          child: ColoredBox(color: FbdColors.ink),
-        ),
-        Positioned(
-          left: 0,
-          top: -4,
-          height: 44,
-          width: 44 * ClubCrest.aspectRatio,
-          child: ClubCrest(clubs[side]!, hasEdge: true),
-        ),
-        Positioned(
-          left: 50,
-          right: 46,
-          top: 0,
-          bottom: 0,
-          child: CustomPaint(
-            painter: _DotsPainter(
-              shown,
-              places,
-              side == me ? FbdColors.paper : FbdColors.accent,
-            ),
-          ),
-        ),
-        Positioned(
-          right: 10,
-          top: 0,
-          bottom: 0,
-          child: Center(
-            child: OutlinedNumber(
-              '$goals',
-              size: 28,
-              color: FbdColors.tierGold,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The taker's card and name at the bottom, from his own edge: mine on the
-  /// left in ink, the rival's on the right in red.
-  Widget _taker(PenaltyKick kick, double t, Size size) {
-    final card = players[kick.playerId];
-    if (card == null) return const SizedBox.shrink();
-    final isMine = kick.side == me;
-    final cardSize = SquadCard.size * .86;
-    final width = .62 * size.width - 14;
-    final come = _ease(t / 380, Curves.easeOutCubic);
-    final go = _ease((t - 1940) / 260, Curves.easeInCubic);
-    final shift = (1 - come + go) * (width + 14);
-    final name = Container(
-      height: 40,
-      color: isMine ? FbdColors.ink : FbdColors.accent,
-      padding: EdgeInsets.only(
-        left: isMine ? cardSize.width + 10 : 10,
-        right: isMine ? 10 : cardSize.width + 10,
-      ),
-      alignment: isMine ? Alignment.centerLeft : Alignment.centerRight,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          nameUpperCase(card.name.split(' ').last),
-          style: FbdText.titleM.copyWith(color: FbdColors.paper),
-        ),
-      ),
-    );
-    final face = SizedBox.fromSize(
-      size: cardSize,
-      child: FittedBox(
-        fit: BoxFit.fill,
-        child: SizedBox.fromSize(
-          size: SquadCard.size,
-          child: SquadCard(card, kit: Kit.of(clubs[kick.side]!)),
-        ),
-      ),
-    );
-    return Positioned(
-      left: isMine ? 14 - shift : null,
-      right: isMine ? null : 14 - shift,
-      bottom: 10,
-      width: width,
-      height: cardSize.height,
-      child: Stack(
-        children: [
-          Positioned(left: 0, right: 0, bottom: 0, child: name),
-          Positioned(
-            left: isMine ? 0 : null,
-            right: isMine ? null : 0,
-            bottom: 0,
-            child: face,
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// GOAL or SAVED: gold when it is good for me, light when it is not.
-  Widget _result(BuildContext context, PenaltyKick kick, double t, double h) {
-    final grow = _ease((t - PenaltyClock.arrivesAt) / 220, Curves.easeOutBack);
-    final isGood = (kick.side == me) == kick.scored;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: .57 * h - 40,
-      height: 80,
-      child: Center(
-        child: Transform.scale(
-          scale: max(0, grow),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              kick.scored ? context.text.goal : context.text.saved,
-              style: outlined(
-                FbdText.titleL.copyWith(
-                  fontSize: 52,
-                  color: isGood ? FbdColors.tierGold : FbdColors.paper,
-                ),
-                width: 10,
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -438,47 +321,4 @@ class _BallPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BallPainter old) =>
       old.at != at || old.radius != radius || old.turn != turn;
-}
-
-/// One place for each kick: full for a goal, crossed for a save, empty and
-/// grey for one not taken yet. They get smaller when they do not fit.
-class _DotsPainter extends CustomPainter {
-  const _DotsPainter(this.kicks, this.places, this.colour);
-
-  final List<PenaltyKick> kicks;
-  final int places;
-  final Color colour;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const gap = 7.0;
-    final d = min(22.0, (size.width - gap * (places - 1)) / places);
-    final r = d / 2;
-    for (var i = 0; i < places; i++) {
-      final c = Offset(r + i * (d + gap), size.height / 2);
-      if (i >= kicks.length) {
-        canvas.drawCircle(c, r - 1, _ring(FbdColors.textSecondary, d));
-      } else if (kicks[i].scored) {
-        canvas.drawCircle(c, r, Paint()..color = colour);
-      } else {
-        final ring = _ring(colour, d);
-        final k = r * .42;
-        canvas
-          ..drawCircle(c, r - 1, ring)
-          ..drawLine(c + Offset(-k, -k), c + Offset(k, k), ring)
-          ..drawLine(c + Offset(k, -k), c + Offset(-k, k), ring);
-      }
-    }
-  }
-
-  Paint _ring(Color colour, double d) => Paint()
-    ..color = colour
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = max(1.2, d * .09);
-
-  @override
-  bool shouldRepaint(_DotsPainter old) =>
-      old.kicks.length != kicks.length ||
-      old.places != places ||
-      old.colour != colour;
 }

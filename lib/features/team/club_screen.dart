@@ -5,6 +5,7 @@ import '../../app/text.dart';
 import '../../app/haptics.dart';
 import '../../app/stage.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/club_crest.dart';
 import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
@@ -198,33 +199,33 @@ class _ClubScreenState extends State<ClubScreen> {
       borderRadius: BorderRadius.zero,
       borderSide: BorderSide.none,
     );
-    return TextField(
-      controller: controller,
-      onChanged: onChanged,
-      autocorrect: false,
-      enableSuggestions: false,
-      textCapitalization: isCode
-          ? TextCapitalization.characters
-          : TextCapitalization.words,
-      textInputAction: TextInputAction.done,
-      inputFormatters: [
-        LengthLimitingTextInputFormatter(maxLength),
-        if (isCode) const _CodeFormatter(),
-      ],
-      style: outlined(
-        FbdText.titleM.copyWith(fontSize: 20, color: FbdColors.paper),
-        width: 5,
-      ),
-      cursorColor: FbdColors.accent,
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: FbdText.bodyM.copyWith(color: FbdColors.disabledText),
-        floatingLabelStyle: FbdText.labelM.copyWith(color: FbdColors.paper),
-        counterStyle: FbdText.labelS.copyWith(color: FbdColors.textSecondary),
-        filled: true,
-        fillColor: FbdColors.ink,
-        enabledBorder: border,
-        focusedBorder: border,
+    return CustomPaint(
+      painter: const SlabPainter(FbdColors.ink, lip: 0),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        autocorrect: false,
+        enableSuggestions: false,
+        textCapitalization: isCode
+            ? TextCapitalization.characters
+            : TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(maxLength),
+          if (isCode) const _CodeFormatter(),
+        ],
+        style: FbdText.titleM.copyWith(fontSize: 20, color: FbdColors.paper),
+        cursorColor: FbdColors.accent,
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: FbdText.bodyM.copyWith(color: FbdColors.disabledText),
+          floatingLabelStyle: FbdText.labelM.copyWith(color: FbdColors.paper),
+          counterStyle: FbdText.labelS.copyWith(color: FbdColors.textSecondary),
+          filled: true,
+          fillColor: Colors.transparent,
+          enabledBorder: border,
+          focusedBorder: border,
+        ),
       ),
     );
   }

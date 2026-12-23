@@ -2,6 +2,7 @@ import '../core/models/club.dart';
 import '../core/models/side.dart';
 import '../core/models/team_plan.dart';
 import '../core/online/bid_log.dart';
+import '../core/sim/penalty_duel.dart';
 
 /// What both phones agree on before the first card.
 class RoomInfo {
@@ -12,6 +13,8 @@ class RoomInfo {
     required this.seed,
     required this.startsAt,
     required this.isFinal,
+    this.match = '',
+    this.players = const {},
   });
 
   final String code;
@@ -26,6 +29,12 @@ class RoomInfo {
 
   /// A final always has a winner: extra time, then penalties.
   final bool isFinal;
+
+  /// Names this match among all others.
+  final String match;
+
+  /// Who they are for the server.
+  final Map<Side, String> players;
 }
 
 /// Both players lock in a plan before each half.
@@ -58,6 +67,15 @@ abstract interface class RoomLink {
 
   /// Both plans for [half], once both are in.
   Future<Map<Side, TeamPlan>> plans(MatchHalf half);
+
+  /// Tells what I chose for a kick of the shoot-out, counted from 0.
+  Future<void> sendZone(int kick, PenaltyZone zone);
+
+  /// What the rival chose for [kick], once it is in.
+  Future<PenaltyZone> rivalZone(int kick);
+
+  /// The match is decided: leaving costs nothing from here on.
+  void settle();
 
   /// Who wins because the other one stayed away.
   Future<Side> get walkover;

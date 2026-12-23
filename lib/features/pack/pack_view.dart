@@ -9,6 +9,7 @@ import '../../app/widgets/fbd_icon.dart';
 import '../../app/widgets/halo.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/score_board.dart';
+import '../../app/widgets/slab.dart';
 import '../../core/models/club.dart';
 import '../../core/models/keeper.dart';
 import '../../core/models/keeper_boost.dart';
@@ -272,10 +273,7 @@ class _PackSlotsState extends State<PackSlots> {
               right: 0,
               top: 14,
               bottom: 0,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                color: isFull ? FbdColors.ink : FbdColors.disabledFill,
-              ),
+              child: CustomPaint(painter: _Slot(isFull: isFull)),
             ),
             Positioned(
               top: 0,
@@ -290,11 +288,8 @@ class _PackSlotsState extends State<PackSlots> {
                         child: PackView(color: rarityColor(Rarity.common)),
                       )
                     : const Padding(
-                        padding: EdgeInsets.fromLTRB(10, 24, 10, 0),
-                        child: PackView(
-                          color: FbdColors.sunken,
-                          isSilhouette: true,
-                        ),
+                        padding: EdgeInsets.fromLTRB(12, 27, 12, 3),
+                        child: PackView(color: _Slot.shape, isSilhouette: true),
                       ),
               ),
             ),
@@ -321,19 +316,18 @@ class _PackSlotsState extends State<PackSlots> {
         : isWaiting
         ? _clock(pack.opensAt!.difference(now))
         : '${pack.wait.inHours} ${words.hours}';
-    return Container(
-      color: isReady ? FbdColors.accent : FbdColors.ink,
-      height: 22,
-      alignment: Alignment.center,
-      child: Text(
-        label,
-        style: outlined(
-          FbdText.titleM.copyWith(
+    return CustomPaint(
+      painter: SlabPainter(isReady ? FbdColors.accent : FbdColors.ink, lip: 0),
+      child: Container(
+        height: 22,
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: FbdText.titleM.copyWith(
             fontSize: 15,
             height: 1.2,
             color: isWaiting ? FbdColors.coinLight : FbdColors.paper,
           ),
-          width: 4,
         ),
       ),
     );
@@ -343,6 +337,30 @@ class _PackSlotsState extends State<PackSlots> {
     String two(int number) => '${number % 60}'.padLeft(2, '0');
     return '${left.inHours}:${two(left.inMinutes)}:${two(left.inSeconds)}';
   }
+}
+
+/// A place of the shelf the packs stand on: a blue block with a dark bed.
+class _Slot extends CustomPainter {
+  const _Slot({required this.isFull});
+
+  static const _shelf = Color(0xFF1D4666), shape = Color(0xFF2A5B80);
+
+  final bool isFull;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const SlabPainter(_shelf, lip: 5).paint(canvas, size);
+    final bed = Rect.fromLTRB(6, 6, size.width - 6, size.height - 11);
+    canvas
+      ..drawRect(bed, Paint()..color = FbdColors.ink)
+      ..drawRect(
+        Rect.fromLTWH(bed.left, bed.bottom, bed.width, 1.5),
+        Paint()..color = FbdColors.raised.withValues(alpha: .25),
+      );
+  }
+
+  @override
+  bool shouldRepaint(_Slot old) => old.isFull != isFull;
 }
 
 /// What a boost does, in signs and numbers.

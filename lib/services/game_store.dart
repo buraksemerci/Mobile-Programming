@@ -15,6 +15,7 @@ class GameStore extends ChangeNotifier {
   GameStore(this._preferences)
     : _isTutorialDone = _preferences.getBool(_tutorialKey) ?? false,
       _language = _preferences.getString(_languageKey),
+      _leagueCode = _preferences.getString(_leagueKey),
       _hasVibration = _preferences.getBool(_vibrationKey) ?? true,
       _boosts = _preferences.getStringList(_boostsKey) ?? const [] {
     if (_preferences.getString(_clubKey) case final source?) {
@@ -43,16 +44,19 @@ class GameStore extends ChangeNotifier {
   static const _matchesKey = 'matches';
   static const _languageKey = 'language';
   static const _vibrationKey = 'vibration';
+  static const _soundKey = 'sound', _musicKey = 'music';
   static const _boostsKey = 'boosts';
   static const _keeperKey = 'keeper';
   static const _packsKey = 'packs';
   static const _cardsKey = 'boostCards';
+  static const _leagueKey = 'league', _leagueSeenKey = 'leagueSeen';
 
   final SharedPreferences _preferences;
 
   bool _isTutorialDone;
   Club? _club;
   String? _language;
+  String? _leagueCode;
   bool _hasVibration;
   List<String> _boosts;
   late List<MatchRecord> _matches;
@@ -68,6 +72,17 @@ class GameStore extends ChangeNotifier {
   /// Language code of the app; null follows the phone.
   String? get language => _language;
   bool get hasVibration => _hasVibration;
+  bool get hasSound => _preferences.getBool(_soundKey) ?? true;
+  bool get hasMusic => _preferences.getBool(_musicKey) ?? true;
+
+  /// The code of the league the club plays in.
+  String? get leagueCode => _leagueCode;
+
+  /// Up to when the player has read the chat of the league.
+  int get leagueSeenAt => _preferences.getInt(_leagueSeenKey) ?? 0;
+
+  Future<void> saveLeagueSeen(int at) =>
+      _preferences.setInt(_leagueSeenKey, at);
 
   /// Newest first.
   List<MatchRecord> get matches => List.unmodifiable(_matches);
@@ -111,10 +126,12 @@ class GameStore extends ChangeNotifier {
     _packs = [];
     _levels = {};
     _cards = {};
+    _leagueCode = null;
     await Future.wait([
       for (final key in [_tutorialKey, _matchesKey, _boostsKey, _packsKey])
         _preferences.remove(key),
       _preferences.remove(_cardsKey),
+      _preferences.remove(_leagueKey),
       saveClub(club),
       saveKeeper(keeper),
     ]);
@@ -222,10 +239,28 @@ class GameStore extends ChangeNotifier {
     return _preferences.setString(_languageKey, language);
   }
 
+  Future<void> saveLeague(String? code) async {
+    _leagueCode = code;
+    notifyListeners();
+    code == null
+        ? await _preferences.remove(_leagueKey)
+        : await _preferences.setString(_leagueKey, code);
+  }
+
   Future<void> saveVibration({required bool isOn}) {
     _hasVibration = isOn;
     notifyListeners();
     return _preferences.setBool(_vibrationKey, isOn);
+  }
+
+  Future<void> saveSound({required bool isOn}) async {
+    await _preferences.setBool(_soundKey, isOn);
+    notifyListeners();
+  }
+
+  Future<void> saveMusic({required bool isOn}) async {
+    await _preferences.setBool(_musicKey, isOn);
+    notifyListeners();
   }
 
   Future<void> saveClub(Club club) {

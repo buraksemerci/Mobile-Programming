@@ -1,3 +1,3 @@
 # features/draft
 
-Draft (open auction) screen and its ViewModel (C).
+The blind draft and its view model.

@@ -7,14 +7,17 @@ import '../../app/haptics.dart';
 import '../../app/text.dart';
 import '../../app/stage.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/choice.dart';
 import '../../app/widgets/fbd_button.dart';
 import '../../app/widgets/fbd_icon.dart';
-import '../../app/widgets/halo.dart';
 import '../../app/widgets/paper_scaffold.dart';
 import '../../core/models/club.dart';
 import '../../services/lobby.dart';
+import '../../app/widgets/pages.dart';
 import '../../services/room_link.dart';
+import '../social/friend_list.dart';
+import '../social/friends_model.dart';
 
 enum _Step { choose, create, join }
 
@@ -26,7 +29,15 @@ class LobbyScreen extends StatefulWidget {
     required this.lobby,
     required this.club,
     required this.onMatch,
+    this.friends,
+    this.onFriends,
   });
+
+  /// Who can be asked without a code.
+  final FriendsModel? friends;
+
+  /// Opens the friends to add one.
+  final VoidCallback? onFriends;
 
   final Lobby lobby;
   final Club club;
@@ -252,63 +263,89 @@ class _LobbyScreenState extends State<LobbyScreen> {
       icon: const FbdIcon('play', size: 40, color: FbdColors.paper),
       onPressed: _create,
     ),
-    const SizedBox(height: 40),
+    const SizedBox(height: 12),
     FbdButton(
       context.text.join,
       style: FbdButtonStyle.secondary,
       onPressed: () => _switch(_Step.join),
     ),
+    if (widget.friends case final friends?) ...[
+      const SizedBox(height: 28),
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              nameUpperCase(context.text.friends),
+              style: FbdText.titleM.copyWith(color: FbdColors.ink),
+            ),
+          ),
+          if (widget.onFriends case final onFriends?)
+            IconButton(
+              tooltip: context.text.addFriend,
+              onPressed: onFriends,
+              icon: const FbdIcon('friend_add', size: 30),
+            ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      SizedBox(
+        height: 3 * FriendList.row + 2 * FriendList.gap + FbdPages.dots,
+        child: FriendList(friends: friends, isFinal: _isFinal),
+      ),
+    ],
   ];
 
-  Widget _ticket() => Container(
+  Widget _ticket() => Slab(
     color: _isFinal ? FbdColors.ink : FbdColors.accent,
-    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-    child: Column(
-      spacing: 12,
-      children: [
-        if (_isFinal)
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      child: Column(
+        spacing: 12,
+        children: [
+          if (_isFinal)
+            Text(
+              context.text.finalMatch,
+              style: FbdText.titleL.copyWith(color: FbdColors.tierGold),
+            ),
           Text(
-            context.text.finalMatch,
-            style: FbdText.titleL.copyWith(color: FbdColors.tierGold),
+            context.text.yourCode,
+            style: FbdText.labelM.copyWith(color: FbdColors.paper),
           ),
-        Text(
-          context.text.yourCode,
-          style: FbdText.labelM.copyWith(color: FbdColors.paper),
-        ),
-        SizedBox(
-          height: 100,
-          child: Center(
-            child: switch ((_room, _error)) {
-              (final room?, _) => FittedBox(
-                child: Text(
-                  room.code,
-                  semanticsLabel: room.code.split('').join(' '),
-                  style: FbdText.timer.copyWith(
-                    letterSpacing: 8,
-                    color: FbdColors.paper,
+          SizedBox(
+            height: 100,
+            child: Center(
+              child: switch ((_room, _error)) {
+                (final room?, _) => FittedBox(
+                  child: Text(
+                    room.code,
+                    semanticsLabel: room.code.split('').join(' '),
+                    style: FbdText.timer.copyWith(
+                      letterSpacing: 8,
+                      color: FbdColors.paper,
+                    ),
                   ),
                 ),
-              ),
-              (_, final error?) => Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 8,
-                children: [
-                  Text(
-                    _message(error),
-                    style: FbdText.bodyS.copyWith(color: FbdColors.paper),
-                  ),
-                  FbdButton(
-                    context.text.retry,
-                    style: FbdButtonStyle.tertiary,
-                    onPressed: _create,
-                  ),
-                ],
-              ),
-              _ => const CircularProgressIndicator(color: FbdColors.paper),
-            },
+                (_, final error?) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 8,
+                  children: [
+                    Text(
+                      _message(error),
+                      style: FbdText.bodyS.copyWith(color: FbdColors.paper),
+                    ),
+                    FbdButton(
+                      context.text.retry,
+                      style: FbdButtonStyle.tertiary,
+                      onPressed: _create,
+                    ),
+                  ],
+                ),
+                _ => const CircularProgressIndicator(color: FbdColors.paper),
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     ),
   );
 
@@ -316,42 +353,46 @@ class _LobbyScreenState extends State<LobbyScreen> {
     // One colour: the frame is the field's own ink.
     OutlineInputBorder border(double width) => const OutlineInputBorder(
       borderRadius: BorderRadius.zero,
-      borderSide: BorderSide(color: FbdColors.ink, width: 0),
+      borderSide: BorderSide.none,
     );
     final error = _error;
-    return TextField(
-      controller: _code,
-      enabled: !_isBusy,
-      autofocus: true,
-      onChanged: _join,
-      autocorrect: false,
-      enableSuggestions: false,
-      textAlign: TextAlign.center,
-      textCapitalization: TextCapitalization.characters,
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
-        LengthLimitingTextInputFormatter(_codeLength),
-        TextInputFormatter.withFunction(
-          (_, value) => value.copyWith(text: value.text.toUpperCase()),
+    return CustomPaint(
+      // The words of an error stand under the field, not on it.
+      painter: error == null ? const SlabPainter(FbdColors.ink, lip: 0) : null,
+      child: TextField(
+        controller: _code,
+        enabled: !_isBusy,
+        autofocus: true,
+        onChanged: _join,
+        autocorrect: false,
+        enableSuggestions: false,
+        textAlign: TextAlign.center,
+        textCapitalization: TextCapitalization.characters,
+        inputFormatters: [
+          FilteringTextInputFormatter.allow(RegExp('[A-Za-z]')),
+          LengthLimitingTextInputFormatter(_codeLength),
+          TextInputFormatter.withFunction(
+            (_, value) => value.copyWith(text: value.text.toUpperCase()),
+          ),
+        ],
+        style: FbdText.rating.copyWith(
+          letterSpacing: 8,
+          color: FbdColors.paper,
         ),
-      ],
-      style: outlined(
-        FbdText.rating.copyWith(letterSpacing: 8, color: FbdColors.paper),
-        width: 8,
-      ),
-      cursorColor: FbdColors.accent,
-      decoration: InputDecoration(
-        labelText: context.text.friendCode,
-        labelStyle: FbdText.bodyM.copyWith(color: FbdColors.disabledText),
-        floatingLabelStyle: FbdText.labelM.copyWith(color: FbdColors.paper),
-        errorText: error == null ? null : _message(error),
-        filled: true,
-        fillColor: FbdColors.ink,
-        enabledBorder: border(2),
-        disabledBorder: border(2),
-        focusedBorder: border(3),
-        errorBorder: border(2),
-        focusedErrorBorder: border(3),
+        cursorColor: FbdColors.accent,
+        decoration: InputDecoration(
+          labelText: context.text.friendCode,
+          labelStyle: FbdText.bodyM.copyWith(color: FbdColors.disabledText),
+          floatingLabelStyle: FbdText.labelM.copyWith(color: FbdColors.paper),
+          errorText: error == null ? null : _message(error),
+          filled: true,
+          fillColor: error == null ? Colors.transparent : FbdColors.ink,
+          enabledBorder: border(2),
+          disabledBorder: border(2),
+          focusedBorder: border(3),
+          errorBorder: border(2),
+          focusedErrorBorder: border(3),
+        ),
       ),
     );
   }

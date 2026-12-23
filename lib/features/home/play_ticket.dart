@@ -5,12 +5,19 @@ import 'package:flutter/material.dart';
 import '../../app/text.dart';
 import '../../app/haptics.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 
 /// The ticket into a match. Tapping it tears off the stub.
 class PlayTicket extends StatefulWidget {
-  const PlayTicket({super.key, required this.number, required this.onTorn});
+  const PlayTicket({
+    super.key,
+    required this.number,
+    required this.onTorn,
+    this.height = 128,
+  });
 
   final int number;
+  final double height;
 
   /// Called once the stub is gone; the ticket is whole again afterwards.
   final Future<void> Function() onTorn;
@@ -21,8 +28,7 @@ class PlayTicket extends StatefulWidget {
 
 class _PlayTicketState extends State<PlayTicket>
     with SingleTickerProviderStateMixin {
-  static const _height = 196.0;
-  static const _stubWidth = 84.0;
+  static const _stubWidth = 84.0, _lip = 7.0;
 
   /// How long the paper holds before it gives, as a share of the tear.
   static const _gives = .42;
@@ -65,7 +71,7 @@ class _PlayTicketState extends State<PlayTicket>
     child: GestureDetector(
       onTap: _play,
       child: SizedBox(
-        height: _height,
+        height: widget.height,
         child: AnimatedBuilder(
           animation: _tear,
           builder: (context, _) {
@@ -112,38 +118,71 @@ class _PlayTicketState extends State<PlayTicket>
     ),
   );
 
-  Widget _main(AppText text) => Container(
-    color: FbdColors.accent,
-    alignment: Alignment.center,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: FittedBox(
-      child: Text(
-        text.play,
-        style: FbdText.timer.copyWith(color: FbdColors.paper),
+  Widget _main(AppText text) => CustomPaint(
+    painter: const SlabPainter(FbdColors.accent, lip: _lip),
+    foregroundPainter: const _Frame(),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 12 + _lip),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            text.play,
+            // Pressed into the paper, not outlined: it lies on one colour.
+            style: FbdText.titleL.copyWith(
+              fontSize: widget.height * .54,
+              letterSpacing: 5,
+              color: FbdColors.paper,
+              shadows: const [
+                Shadow(color: Color(0xFF76190F), offset: Offset(0, 3)),
+              ],
+            ),
+          ),
+        ),
       ),
     ),
   );
 
-  Widget _stub(AppText text) => Container(
+  Widget _stub(AppText text) => SizedBox(
     width: _stubWidth,
-    color: FbdColors.accent,
     child: CustomPaint(
-      painter: const _Perforation(),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            text.ticketNumber,
-            style: FbdText.labelM.copyWith(color: FbdColors.paper),
-          ),
-          Text(
-            '${widget.number}',
-            style: FbdText.titleL.copyWith(color: FbdColors.paper),
-          ),
-        ],
+      painter: const SlabPainter(FbdColors.accent, lip: _lip),
+      foregroundPainter: const _Perforation(),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: _lip),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              text.ticketNumber,
+              style: FbdText.labelM.copyWith(color: FbdColors.paper),
+            ),
+            Text(
+              '${widget.number}',
+              style: FbdText.titleL.copyWith(color: FbdColors.paper),
+            ),
+          ],
+        ),
       ),
     ),
   );
+}
+
+/// The thin printed frame of a ticket.
+class _Frame extends CustomPainter {
+  const _Frame();
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawRect(
+    Rect.fromLTRB(9, 9, size.width - 14, size.height - 15),
+    Paint()
+      ..color = FbdColors.paper.withValues(alpha: .45)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5,
+  );
+
+  @override
+  bool shouldRepaint(_Frame oldDelegate) => false;
 }
 
 /// Half a hole at both ends of the tear line; once torn, the edge along it

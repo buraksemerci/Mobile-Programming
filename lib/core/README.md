@@ -1,3 +1,3 @@
 # core
 
-Models and game rules in pure Dart: card, team, formation, auction engine (A).
+Models and game rules in plain Dart: cards, clubs, bidding, bot, leagues and the match.

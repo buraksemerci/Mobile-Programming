@@ -13,6 +13,7 @@ import '../core/models/side.dart';
 import '../core/models/team_plan.dart';
 import '../core/sim/match_result.dart';
 import '../core/sim/match_run.dart';
+import '../core/sim/penalty_duel.dart';
 import 'match_room.dart';
 
 /// A match against [BotPlayer] that runs entirely on this phone.
@@ -47,6 +48,8 @@ class BotMatchRoom implements MatchRoom {
   late final int _seed = _random.nextInt(0x100000000);
   late final MatchRun _run;
   late final MatchResult _firstHalf;
+  PenaltyDuel? _duel;
+  late final _penaltyBot = PenaltyBot(_random);
 
   /// When the bot acts on the current state, as if it were thinking.
   int? _botMovesAt;
@@ -91,8 +94,18 @@ class BotMatchRoom implements MatchRoom {
       _run.before[_bot.side]!,
       _firstHalf,
     );
-    return _run.secondHalf({mySide: plan, _bot.side: botPlan});
+    final plans = {mySide: plan, _bot.side: botPlan};
+    final result = _run.secondHalf(plans);
+    if (result.winner == null) _duel = PenaltyDuel(plans, _seed);
+    return result;
   }
+
+  @override
+  PenaltyDuel? get duel => _duel;
+
+  @override
+  Future<PenaltyZone> rivalZone(PenaltyZone mine) async =>
+      _penaltyBot.answer(mine, isMyShot: _duel!.side == mySide);
 
   @override
   void dispose() {

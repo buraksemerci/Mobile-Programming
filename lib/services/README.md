@@ -1,3 +1,3 @@
 # services
 
-GameService interface with fake and Firebase implementations (E).
+Everything outside the screens: saved data, match rooms, lobby, friends and leagues, with their Firebase versions.

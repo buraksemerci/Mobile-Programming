@@ -100,6 +100,192 @@
             }
           }
         }
+      },
+      "leagues": {
+        "$code": {
+          ".read": "auth != null && data.child('members').child(auth.uid).exists()",
+          ".write": "auth != null && !data.exists() && newData.child('owner').val() === auth.uid && newData.child('members').child(auth.uid).exists()",
+          ".validate": "newData.hasChildren(['name', 'owner', 'createdAt'])",
+          "name": {
+            ".read": "auth != null",
+            ".validate": "newData.isString() && newData.val().length >= 3 && newData.val().length <= 20"
+          },
+          "owner": {
+            ".validate": "newData.val() === auth.uid"
+          },
+          "createdAt": {
+            ".validate": "newData.val() === now"
+          },
+          "members": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && root.child('v2/leagues').child($code).child('name').exists()",
+              ".validate": "$uid === auth.uid && newData.hasChildren(['club', 'joinedAt'])",
+              "joinedAt": {
+                ".validate": "newData.val() === now"
+              },
+              "club": {
+                ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('code').isString() && newData.child('code').val().length <= 4 && newData.child('crest').hasChildren(['shape', 'pattern', 'kit', 'icon'])"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "messages": {
+            "$id": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('v2/leagues').child($code).child('members').child(auth.uid).exists()",
+              ".validate": "newData.hasChildren(['uid', 'text', 'at'])",
+              "uid": {
+                ".validate": "newData.val() === auth.uid"
+              },
+              "text": {
+                ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "results": {
+            "$match": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('v2/leagues').child($code).child('members').child(auth.uid).exists() && (newData.child('home').val() === auth.uid || newData.child('away').val() === auth.uid)",
+              ".validate": "newData.hasChildren(['room', 'home', 'away', 'homeGoals', 'awayGoals', 'at']) && root.child('v2/rooms').child(newData.child('room').val()).child('match').val() === $match && root.child('v2/rooms').child(newData.child('room').val()).child('host').val() === newData.child('home').val() && root.child('v2/rooms').child(newData.child('room').val()).child('guest').val() === newData.child('away').val() && root.child('v2/leagues').child($code).child('members').child(newData.child('home').val()).exists() && root.child('v2/leagues').child($code).child('members').child(newData.child('away').val()).exists()",
+              "room": {
+                ".validate": "newData.isString()"
+              },
+              "home": {
+                ".validate": "newData.isString()"
+              },
+              "away": {
+                ".validate": "newData.isString()"
+              },
+              "homeGoals": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+              },
+              "awayGoals": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              },
+              "homeWins": {
+                ".validate": "newData.isBoolean()"
+              },
+              "cup": {
+                ".validate": "newData.isString() && root.child('v2/leagues').child($code).child('cup/id').val() === newData.val()"
+              }
+            }
+          },
+          "calls": {
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && (!newData.exists() || root.child('v2/leagues').child($code).child('members').child(auth.uid).exists())",
+              ".validate": "newData.hasChildren(['room', 'at'])",
+              "room": {
+                ".validate": "newData.isString() && root.child('v2/rooms').child(newData.val()).child('host').val() === auth.uid"
+              },
+              "to": {
+                ".validate": "newData.isString() && root.child('v2/leagues').child($code).child('members').child(newData.val()).exists()"
+              },
+              "at": {
+                ".validate": "newData.val() === now"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "cup": {
+            ".write": "auth != null && root.child('v2/leagues').child($code).child('members').child(auth.uid).exists() && newData.exists() && (!data.exists() || data.child('done').val() === true) && newData.child('owner').val() === auth.uid && !newData.child('order').exists() && !newData.child('done').exists()",
+            ".validate": "newData.hasChildren(['id', 'owner'])",
+            "id": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "owner": {
+              ".validate": "newData.val() === auth.uid"
+            },
+            "players": {
+              "$uid": {
+                ".write": "auth != null && $uid === auth.uid && root.child('v2/leagues').child($code).child('members').child(auth.uid).exists() && root.child('v2/leagues').child($code).child('cup/id').exists() && !root.child('v2/leagues').child($code).child('cup/order').exists()",
+                ".validate": "newData.val() === now"
+              }
+            },
+            "order": {
+              ".write": "auth != null && !data.exists() && newData.exists() && root.child('v2/leagues').child($code).child('cup/owner').val() === auth.uid",
+              "$place": {
+                ".validate": "$place.matches(/^p[0-7]$/) && newData.isString() && root.child('v2/leagues').child($code).child('cup/players').child(newData.val()).exists()"
+              }
+            },
+            "done": {
+              ".write": "auth != null && newData.val() === true && root.child('v2/leagues').child($code).child('cup/id').exists() && (root.child('v2/leagues').child($code).child('cup/owner').val() === auth.uid || root.child('v2/leagues').child($code).child('cup/players').child(auth.uid).exists())",
+              ".validate": "newData.val() === true"
+            },
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "players": {
+        "$uid": {
+          ".read": "auth != null",
+          ".write": "auth != null && $uid === auth.uid",
+          "code": {
+            ".validate": "newData.isString() && root.child('v2/friendCodes').child(newData.val()).val() === $uid"
+          },
+          "club": {
+            ".validate": "newData.child('name').isString() && newData.child('name').val().length <= 20 && newData.child('code').isString() && newData.child('code').val().length <= 4 && newData.child('crest').hasChildren(['shape', 'pattern', 'kit', 'icon'])"
+          },
+          "online": {
+            ".validate": "newData.val() === true"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "friendCodes": {
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && newData.val() === auth.uid",
+          ".validate": "$code.matches(/^[A-Z]{6}$/)"
+        }
+      },
+      "friends": {
+        "$a": {
+          ".read": "auth != null && $a === auth.uid",
+          "$b": {
+            ".write": "auth != null && ($a === auth.uid || $b === auth.uid)",
+            ".validate": "newData.val() === true && $a !== $b && root.child('v2/players').child($a).exists() && root.child('v2/players').child($b).exists()"
+          }
+        }
+      },
+      "invites": {
+        "$to": {
+          ".read": "auth != null && $to === auth.uid",
+          "$from": {
+            ".read": "auth != null && $from === auth.uid",
+            ".write": "auth != null && (($from === auth.uid && (!newData.exists() || root.child('v2/friends').child($to).child($from).exists())) || ($to === auth.uid && !newData.exists()))",
+            ".validate": "newData.hasChildren(['room', 'at'])",
+            "room": {
+              ".validate": "newData.isString() && root.child('v2/rooms').child(newData.val()).child('host').val() === auth.uid"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
       }
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/text.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/slab.dart';
 import '../../app/widgets/player_portrait.dart';
 import '../../app/widgets/score_board.dart';
 import '../../core/sim/team_score.dart';
@@ -72,7 +73,7 @@ class TeamPanel extends StatelessWidget {
             right: 0,
             top: 20,
             height: 44,
-            child: ColoredBox(color: FbdColors.ink),
+            child: InkBar(),
           ),
           Positioned(
             left: 0,

@@ -1,5 +1,6 @@
 import '../models/side.dart';
 import 'engine/match_engine.dart';
+import 'penalty_duel.dart';
 
 enum MatchEventType {
   kickOff,
@@ -71,7 +72,14 @@ class MatchEvent {
 }
 
 class PenaltyKick {
-  const PenaltyKick(this.side, this.playerId, {required this.scored});
+  const PenaltyKick(
+    this.side,
+    this.playerId, {
+    required this.scored,
+    this.shot,
+    this.dive,
+    this.isWide = false,
+  });
 
   factory PenaltyKick.fromJson(Map<String, dynamic> json) => PenaltyKick(
     Side.values.byName(json['side'] as String),
@@ -82,6 +90,12 @@ class PenaltyKick {
   final Side side;
   final String playerId;
   final bool scored;
+
+  /// What both players picked; null when the engine took the kick.
+  final PenaltyZone? shot, dive;
+
+  /// Neither in nor saved.
+  final bool isWide;
 
   Map<String, dynamic> toJson() => {
     'side': side.name,
@@ -169,11 +183,21 @@ class MatchResult {
     },
   );
 
+  /// The same match, decided by [penalties].
+  MatchResult withPenalties(List<PenaltyKick> penalties) => MatchResult(
+    events: events,
+    penalties: penalties,
+    periods: periods,
+    stats: stats,
+    star: star,
+    strength: strength,
+  );
+
   /// In playing order, from kick-off to full time, or to half time while the
   /// second half has not been played.
   final List<MatchEvent> events;
 
-  /// Empty unless a final was still level after extra time.
+  /// Empty unless a level match had to have a winner.
   final List<PenaltyKick> penalties;
 
   /// What the replay shows, one recording for each period that was played.

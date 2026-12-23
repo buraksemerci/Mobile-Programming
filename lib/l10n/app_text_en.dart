@@ -13,13 +13,16 @@ class AppTextEn extends AppText {
   String get tabPlay => 'PLAY';
 
   @override
-  String get tabClub => 'CLUB';
+  String get tabKeeper => 'KEEPER';
 
   @override
-  String get tabMatches => 'MATCHES';
+  String get tabLeague => 'LEAGUE';
 
   @override
-  String get tabRules => 'RULES';
+  String get soon => 'SOON';
+
+  @override
+  String get rules => 'RULES';
 
   @override
   String get play => 'PLAY';
@@ -250,6 +253,9 @@ class AppTextEn extends AppText {
   String get wide => 'WIDE';
 
   @override
+  String get penalties => 'Penalties';
+
+  @override
   String get halfTime => 'HALF TIME';
 
   @override
@@ -377,11 +383,137 @@ class AppTextEn extends AppText {
   }
 
   @override
-  String get boostsDone => 'Done';
-
-  @override
   String get draftDone => 'DRAFT COMPLETE';
 
   @override
   String get searching => 'Finding a rival';
+
+  @override
+  String get leagueFound => 'Found a league';
+
+  @override
+  String get leagueJoin => 'Join with a code';
+
+  @override
+  String get leagueName => 'League name';
+
+  @override
+  String get leagueCode => 'League code';
+
+  @override
+  String get leagueTable => 'TABLE';
+
+  @override
+  String get leagueChat => 'CHAT';
+
+  @override
+  String get leavePlace => 'Leave';
+
+  @override
+  String get playedShort => 'P';
+
+  @override
+  String get differenceShort => 'GD';
+
+  @override
+  String get pointsShort => 'PTS';
+
+  @override
+  String get wantsMatch => 'WANTS A MATCH';
+
+  @override
+  String get message => 'Message';
+
+  @override
+  String get send => 'Send';
+
+  @override
+  String get accept => 'Accept';
+
+  @override
+  String get decline => 'Decline';
+
+  @override
+  String get errorNoLeague => 'No league with this code';
+
+  @override
+  String get errorLeagueFull => 'The league is full';
+
+  @override
+  String get leagueCup => 'CUP';
+
+  @override
+  String get callMatch => 'Ask for a match';
+
+  @override
+  String get callBack => 'Take back';
+
+  @override
+  String get looksForMatch => 'LOOKS FOR A MATCH';
+
+  @override
+  String get cupMatch => 'CUP MATCH';
+
+  @override
+  String get cupFound => 'Found a cup';
+
+  @override
+  String get cupStart => 'Make the draw';
+
+  @override
+  String get cupJoin => 'Join the cup';
+
+  @override
+  String get cupEnd => 'End the cup';
+
+  @override
+  String get cupWait => 'WAITING FOR A RIVAL';
+
+  @override
+  String get cupChampion => 'CHAMPION';
+
+  @override
+  String get callAccepted => 'YOUR MATCH IS ON';
+
+  @override
+  String get friends => 'Friends';
+
+  @override
+  String get friendCode6 => 'Friend code';
+
+  @override
+  String get myCode => 'YOUR CODE';
+
+  @override
+  String get addFriend => 'Add a friend';
+
+  @override
+  String get removeFriend => 'Remove';
+
+  @override
+  String get askMatch => 'Invite to a match';
+
+  @override
+  String get errorNoFriend => 'Nobody has this code';
+
+  @override
+  String get leaveMatch => 'LEAVE THE MATCH?';
+
+  @override
+  String get yes => 'Yes';
+
+  @override
+  String get no => 'No';
+
+  @override
+  String get music => 'Music';
+
+  @override
+  String get sound => 'Sound';
+
+  @override
+  String get cupNews => 'NEW CUP';
+
+  @override
+  String get cupDrawn => 'THE DRAW IS MADE';
 }

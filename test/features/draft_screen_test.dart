@@ -113,14 +113,15 @@ void main() {
       );
       navigator.currentState!.push(
         MaterialPageRoute<void>(
-          builder: (_) => DraftScreen(room: room, onFinished: () {}),
+          builder: (context) => DraftScreen(
+            room: room,
+            onFinished: () {},
+            onLeave: canLeave ? () => Navigator.pop(context) : null,
+          ),
         ),
       );
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      // No close button on the table; the system back button still leaves a
-      // match that may be left.
-      expect(find.byTooltip('Leave'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));

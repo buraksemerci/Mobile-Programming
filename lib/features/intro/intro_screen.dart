@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/haptics.dart';
+import '../../app/sounds.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/player_card_view.dart';
 import '../../app/widgets/table_surface.dart';
@@ -59,6 +60,7 @@ class _IntroScreenState extends State<IntroScreen>
     animationBehavior: AnimationBehavior.preserve,
   );
   int _felt = 0;
+  bool _isHeard = false;
   bool _isDone = false;
 
   @override
@@ -104,8 +106,18 @@ class _IntroScreenState extends State<IntroScreen>
     if (_felt < _hits.length && _ms >= _hits[_felt]) {
       _felt++;
       Haptics.heavy();
+      if (_felt < _hits.length) Sounds.play(Sound.sold);
+    }
+    // The stadium swells until the name lands.
+    final lands = (widget.isShort ? _shortRain : _name) + 900;
+    if (!_isHeard && _elapsed >= lands - _swellMs) {
+      _isHeard = true;
+      Sounds.play(Sound.opening);
     }
   }
+
+  /// From the start of the opening sound to its stamp.
+  static const _swellMs = 1500;
 
   /// What the short version leaves out between the rain and the name.
   static const _cut = _name - _shortRain;

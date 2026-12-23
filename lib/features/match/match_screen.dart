@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../app/haptics.dart';
+import '../../app/sounds.dart';
 import '../../app/pitch_theme.dart';
 import '../../app/text.dart';
 import '../../app/theme.dart';
@@ -14,11 +15,13 @@ import '../../app/widgets/table_view.dart';
 import '../../core/models/formation.dart';
 import '../plan/plan_layout.dart';
 import '../../core/models/club.dart';
+import '../../core/models/keeper.dart';
 import '../../core/models/player_card.dart';
 import '../../core/models/side.dart';
 import '../../core/sim/engine/match_engine.dart';
 import '../../core/sim/match_result.dart';
 import 'penalty_kicks.dart';
+import 'penalty_parts.dart';
 import 'penalty_shootout.dart';
 import 'pitch_painter.dart';
 import 'replay.dart';
@@ -37,6 +40,8 @@ class MatchScreen extends StatefulWidget {
     this.isHalfTime = false,
     this.coach,
     this.speed = 1,
+    this.keeper,
+    this.hasCross = false,
   });
 
   final Map<Side, Club> clubs;
@@ -61,6 +66,12 @@ class MatchScreen extends StatefulWidget {
   /// How fast the play goes by. The way onto the pitch, the goals and the end
   /// keep their pace.
   final double speed;
+
+  /// My own keeper, for the shoot-out.
+  final KeeperLook? keeper;
+
+  /// The board makes room for the way out at its left.
+  final bool hasCross;
 
   /// Screen time left on the match screen that is showing; for the
   /// transition lab.
@@ -120,8 +131,15 @@ class _MatchScreenState extends State<MatchScreen>
   /// The shoot-out after the last whistle; none in most matches.
   double get _penaltiesMs {
     final kicks = widget.result.penalties.length;
-    return kicks == 0 ? 0 : PenaltyClock.lengthMs(kicks);
+    return kicks == 0
+        ? 0
+        : PenaltyClock.lengthMs(kicks) + PenaltyFinale.lengthMs;
   }
+
+  /// Time since the last penalty; 0 without any.
+  double get _finaleMs => widget.isHalfTime || widget.result.penalties.isEmpty
+      ? 0
+      : _ms - _playEnd - PenaltyClock.lengthMs(widget.result.penalties.length);
 
   /// Screen time of every goal of this screen, with the side that scored.
   late final List<(double, Side)> _goals = [
@@ -154,6 +172,7 @@ class _MatchScreenState extends State<MatchScreen>
   @override
   void initState() {
     super.initState();
+    Sounds.enterStadium();
     _ticker = createTicker((elapsed) {
       final passed = (elapsed - _last).inMicroseconds / 1000;
       _last = elapsed;
@@ -170,6 +189,7 @@ class _MatchScreenState extends State<MatchScreen>
 
   @override
   void dispose() {
+    Sounds.leaveStadium();
     _ticker.dispose();
     super.dispose();
   }
@@ -196,17 +216,26 @@ class _MatchScreenState extends State<MatchScreen>
     if (goals > _goalsFelt) {
       _goalsFelt = goals;
       Haptics.heavy();
+      Sounds.play(_goalsSoFar.last.$2 == _me ? Sound.goal : Sound.miss);
     }
     final whistles = _whistles.where((t) => t <= _ms).length;
     if (whistles > _whistlesFelt) {
       _whistlesFelt = whistles;
       Haptics.medium();
+      Sounds.play(
+        whistles == _whistles.length ? Sound.fulltime : Sound.whistle,
+        volume: .6,
+      );
     }
     final kicks = widget.result.penalties;
     if (kicks.isNotEmpty && !widget.isHalfTime && _ms > _playEnd) {
       final decided = PenaltyClock.decided(_ms - _playEnd, kicks.length);
       while (_kicksFelt < decided) {
-        kicks[_kicksFelt++].scored ? Haptics.heavy() : Haptics.medium();
+        final kick = kicks[_kicksFelt++];
+        kick.scored ? Haptics.heavy() : Haptics.medium();
+        Sounds.play(
+          kick.scored == (kick.side == _me) ? Sound.goal : Sound.miss,
+        );
       }
     }
   }
@@ -280,7 +309,7 @@ class _MatchScreenState extends State<MatchScreen>
                 ),
               if (grow > 0) ..._walkOff(size, geometry, frame),
               Positioned(
-                left: 0,
+                left: widget.hasCross ? 38 : 0,
                 right: 0,
                 top: -boardAway * (1 - board),
                 height: 112,
@@ -312,6 +341,19 @@ class _MatchScreenState extends State<MatchScreen>
                     players: widget.players,
                     theme: _theme,
                     ms: _ms - _playEnd,
+                    keeper: widget.keeper,
+                  ),
+                ),
+              if (_finaleMs case final ms when ms > 0)
+                Positioned.fromRect(
+                  rect: geometry.rect.inflate(PitchGeometry.rim),
+                  child: ClipRect(
+                    child: PenaltyFinale(
+                      clubs: widget.clubs,
+                      me: _me,
+                      kicks: widget.result.penalties,
+                      ms: ms,
+                    ),
                   ),
                 ),
               Positioned.fill(
@@ -621,7 +663,13 @@ class _MatchScreenState extends State<MatchScreen>
     }
 
     final holder = frame.owner >= 0 ? frame.owner ~/ 7 : frame.deadSide;
+    // Nobody has the ball any more once the penalties start.
+    final isPlayed =
+        _ms > _playEnd &&
+        !widget.isHalfTime &&
+        widget.result.penalties.isNotEmpty;
     String name(Side side) {
+      if (isPlayed) return '';
       final i = frame.lastTouch[side.index];
       final card = i < 0 ? null : widget.players[recording.ids[i]];
       return card == null ? '' : nameUpperCase(card.name.split(' ').last);
@@ -679,7 +727,7 @@ class _MatchScreenState extends State<MatchScreen>
                 SizedBox(
                   width: 18,
                   height: 18,
-                  child: holder == side.index
+                  child: holder == side.index && !isPlayed
                       ? CustomPaint(
                           painter: _BallIcon(frame.ballX + frame.ballY),
                         )
